@@ -362,6 +362,9 @@ export function parseAndValidateBackup(rawJson: string): BackupValidationResult 
       lapses: Math.max(0, Math.floor(item.lapses)),
       dueAt: item.dueAt,
       lastReviewedAt: typeof item.lastReviewedAt === 'number' ? item.lastReviewedAt : null,
+      ...(typeof item.correctStreak === 'number' && Number.isFinite(item.correctStreak)
+        ? { correctStreak: Math.max(0, Math.floor(item.correctStreak)) }
+        : {}),
     });
   }
 

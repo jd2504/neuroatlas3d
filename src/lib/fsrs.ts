@@ -1,5 +1,6 @@
 import { openDB, type IDBPDatabase } from 'idb';
 import type { FsrsCardState, FsrsRating } from '../types/anatomy';
+import { getCorrectStreak } from './studyLogic';
 
 const DB_NAME = 'neuroatlas_study_db';
 const DB_VERSION = 1;
@@ -16,6 +17,7 @@ export function createInitialCard(structureId: string, now = Date.now()): FsrsCa
     lapses: 0,
     dueAt: now,
     lastReviewedAt: null,
+    correctStreak: 0,
   };
 }
 
@@ -83,6 +85,11 @@ export function scheduleFsrsCard(
     }
   }
 
+  // Repeating a card before it is due is practice, not evidence of recall, so it adds no streak.
+  const priorStreak = getCorrectStreak(card);
+  const wasDue = card.reps === 0 || now >= card.dueAt;
+  const correctStreak = rating === 1 ? 0 : rating >= 3 && wasDue ? priorStreak + 1 : priorStreak;
+
   const intervalDays = rating === 1 ? 0.01 : Math.max(1, Math.round(nextStability));
 
   return {
@@ -93,6 +100,7 @@ export function scheduleFsrsCard(
     lapses: nextLapses,
     dueAt: now + intervalDays * DAY_MS,
     lastReviewedAt: now,
+    correctStreak,
   };
 }
 

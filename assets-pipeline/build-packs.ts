@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import * as THREE from 'three';
@@ -14,6 +15,7 @@ import {
   loadGiftiSurface,
   mniMmToScene,
 } from './gifti';
+import { findOccludedTargets, loadPackMeshes } from './mesh-checks';
 import type {
   AtlasManifest,
   CameraFocusPreset,
@@ -25,9 +27,11 @@ import type {
 const SOURCES_DIR = path.resolve(process.cwd(), 'assets-pipeline/sources');
 const OUT_DIR = path.resolve(process.cwd(), 'public/models');
 const FOCUS_OUT = path.resolve(process.cwd(), 'src/data/generatedCameraFocus.json');
+const VERSION_OUT = path.resolve(process.cwd(), 'src/data/generatedModelVersion.json');
+const OCCLUDED_OUT = path.resolve(process.cwd(), 'src/data/generatedOccludedTargets.json');
 
 // ============================================================================
-// GEOMETRY UTILITIES (MNI152 mm -> Three.js Y-up RAS + Vertex AO Baking)
+// GEOMETRY UTILITIES (MNI152 mm -> Three.js Y-up scene + Vertex AO Baking)
 // ============================================================================
 
 function ensureVertexColorAO(geo: THREE.BufferGeometry, aoFn?: (x: number, y: number, z: number) => number): THREE.BufferGeometry {
@@ -99,7 +103,7 @@ function createMniEllipsoid(opts: {
       const wave = Math.sin(sy * 145 + sz * 22);
       const len = Math.hypot(v.x, v.y, v.z) || 1;
       const disp = wave * 0.0065;
-      sx += (v.x / len) * disp;
+      sx -= (v.x / len) * disp; // scene X is patient left, so it runs opposite to MNI X
       sy += (v.z / len) * disp;
       sz += (v.y / len) * disp;
       ao = 0.78 + 0.22 * (wave * 0.5 + 0.5);
@@ -157,7 +161,7 @@ function createMniTube(
       const b = (i + 1) * radialSegments + j;
       const c = (i + 1) * radialSegments + jNext;
       const d = i * radialSegments + jNext;
-      indices.push(a, b, d, b, c, d);
+      indices.push(a, d, b, b, d, c); // counter-clockwise seen from outside
     }
   }
 
@@ -183,9 +187,9 @@ function createMniTube(
 
   for (let j = 0; j < radialSegments; j++) {
     const jNext = (j + 1) % radialSegments;
-    indices.push(startCenterIdx, j, jNext);
+    indices.push(startCenterIdx, jNext, j);
     const lastRing = tubularSegments * radialSegments;
-    indices.push(endCenterIdx, lastRing + jNext, lastRing + j);
+    indices.push(endCenterIdx, lastRing + j, lastRing + jNext);
   }
 
   const geo = new THREE.BufferGeometry();
@@ -220,18 +224,13 @@ function extractGiftiParcels(opts: {
     scenePos[i * 3 + 2] = sz;
   }
 
-  // Flip winding because MNI (X,Y,Z) -> Three.js (X,Z,Y) has determinant -1
-  const flippedIndices = new Uint32Array(opts.indices.length);
-  for (let i = 0; i < opts.indices.length; i += 3) {
-    flippedIndices[i] = opts.indices[i];
-    flippedIndices[i + 1] = opts.indices[i + 2];
-    flippedIndices[i + 2] = opts.indices[i + 1];
-  }
+  // mniMmToScene is a pure rotation, so the source surface's outward winding is kept as is
+  const triIndices = new Uint32Array(opts.indices);
 
   // Compute continuous smooth normals on the full hemisphere before splitting by parcel
   const fullGeo = new THREE.BufferGeometry();
   fullGeo.setAttribute('position', new THREE.BufferAttribute(scenePos, 3));
-  fullGeo.setIndex(new THREE.BufferAttribute(flippedIndices, 1));
+  fullGeo.setIndex(new THREE.BufferAttribute(triIndices, 1));
   fullGeo.computeVertexNormals();
   const fullNorm = fullGeo.attributes.normal.array as Float32Array;
 
@@ -258,10 +257,10 @@ function extractGiftiParcels(opts: {
 
   // Group triangles by majority vertex label
   const buckets = new Map<string, number[]>();
-  for (let i = 0; i < flippedIndices.length; i += 3) {
-    const a = flippedIndices[i];
-    const b = flippedIndices[i + 1];
-    const c = flippedIndices[i + 2];
+  for (let i = 0; i < triIndices.length; i += 3) {
+    const a = triIndices[i];
+    const b = triIndices[i + 1];
+    const c = triIndices[i + 2];
     const la = opts.labels[a];
     const lb = opts.labels[b];
     const lc = opts.labels[c];
@@ -817,6 +816,17 @@ async function main() {
 
   fs.writeFileSync(path.join(OUT_DIR, 'manifest.json'), JSON.stringify(manifest, null, 2));
   fs.writeFileSync(FOCUS_OUT, JSON.stringify(focusMap, null, 2));
+
+  // Content hash used in model URLs, so a rebuilt model is never served from an old cache
+  const hash = createHash('sha256');
+  for (const p of packs) hash.update(fs.readFileSync(path.join(OUT_DIR, `${p.id}.glb`)));
+  const version = hash.digest('hex').slice(0, 12);
+  fs.writeFileSync(VERSION_OUT, `${JSON.stringify({ version }, null, 2)}\n`);
+
+  // Structures that other anatomy blocks from their own focus camera (ghosted around in quizzes)
+  const occluded = findOccludedTargets(await loadPackMeshes(OUT_DIR), focusMap);
+  fs.writeFileSync(OCCLUDED_OUT, `${JSON.stringify(occluded, null, 2)}\n`);
+  console.log(`Model version ${version}; ${occluded.length} quiz targets need ghosted surroundings`);
 
   let totalNodes = 0;
   let totalTris = 0;

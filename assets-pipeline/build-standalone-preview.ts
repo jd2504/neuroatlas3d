@@ -355,7 +355,7 @@ async function main() {
       quizOpen: false,
       quizFlipped: false,
       quizTargetId: 'L_deep_hippocampus',
-      cam: { yaw: -0.74, pitch: 0.28, dist: 3.15, tx: 0, ty: -0.06, tz: 0, gYaw: -0.74, gPitch: 0.28, gDist: 3.15, gTx: 0, gTy: -0.06, gTz: 0 },
+      cam: { yaw: 0.74, pitch: 0.28, dist: 3.15, tx: 0, ty: -0.06, tz: 0, gYaw: 0.74, gPitch: 0.28, gDist: 3.15, gTx: 0, gTy: -0.06, gTz: 0 },
     };
 
     function hexToRgb(hex) {
@@ -512,8 +512,9 @@ async function main() {
     function mat4LookAt(eye, tgt) {
       let zx = eye[0] - tgt[0], zy = eye[1] - tgt[1], zz = eye[2] - tgt[2];
       let l = Math.hypot(zx, zy, zz) || 1; zx /= l; zy /= l; zz /= l;
-      let xx = -zy, xy = zx, xz = 0;
-      l = Math.hypot(xx, xy, xz) || 1; xx /= l; xy /= l; xz /= l;
+      let xx = zz, xy = 0, xz = -zx;
+      l = Math.hypot(xx, xy, xz);
+      if (l < 1e-5) { xx = 1; xy = 0; xz = 0; } else { xx /= l; xz /= l; }
       const yx = zy * xz - zz * xy, yy = zz * xx - zx * xz, yz = zx * xy - zy * xx;
       return new Float32Array([
         xx, yx, zx, 0, xy, yy, zy, 0, xz, yz, zz, 0,
@@ -559,7 +560,7 @@ async function main() {
       else {
         gl.uniform1f(loc.uUseClip, 1);
         const s = state.sliceFlip ? -1 : 1;
-        const n = state.sliceAxis === 'axial' ? [0, -s, 0] : state.sliceAxis === 'coronal' ? [0, 0, -s] : [-s, 0, 0];
+        const n = state.sliceAxis === 'axial' ? [0, -s, 0] : state.sliceAxis === 'coronal' ? [0, 0, -s] : [s, 0, 0];
         gl.uniform3f(loc.uClipNrm, n[0], n[1], n[2]);
         gl.uniform1f(loc.uClipConst, s * state.sliceOffset);
       }
@@ -801,8 +802,9 @@ async function main() {
       document.getElementById('sliceReadout').textContent = formatMni(state.sliceAxis, state.sliceOffset);
       if (state.sliceAxis !== 'none') {
         const axIdx = state.sliceAxis === 'sagittal' ? 0 : state.sliceAxis === 'axial' ? 1 : 2;
+        const scenePos = state.sliceAxis === 'sagittal' ? -state.sliceOffset : state.sliceOffset;
         const near = STRUCTURES.filter((s) => state.layers[s.layer] !== 'hidden' && state.systems[s.system])
-          .map((s) => ({ s, d: Math.abs(s.target[axIdx] - state.sliceOffset) }))
+          .map((s) => ({ s, d: Math.abs(s.target[axIdx] - scenePos) }))
           .filter((x) => x.d <= 0.095).sort((a, b) => a.d - b.d).slice(0, 7);
         const hitsEl = document.getElementById('sliceHits');
         hitsEl.innerHTML = near.map(({ s }) => \`<button data-pick="\${s.id}" class="px-2 py-0.5 rounded text-[11px] border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)]">\${s.name}</button>\`).join('');
@@ -943,7 +945,7 @@ async function main() {
       if (!state.restoreSnap) return;
       state.layers = state.restoreSnap.layers; state.systems = state.restoreSnap.systems; state.hemi = state.restoreSnap.hemi; state.isolatedId = state.restoreSnap.isolatedId;
       state.restoreSnap = null;
-      state.cam.gYaw = -0.74; state.cam.gPitch = 0.28; state.cam.gDist = 3.15; state.cam.gTx = 0; state.cam.gTy = -0.06; state.cam.gTz = 0;
+      state.cam.gYaw = 0.74; state.cam.gPitch = 0.28; state.cam.gDist = 3.15; state.cam.gTx = 0; state.cam.gTy = -0.06; state.cam.gTz = 0;
       renderUI(); requestFrame();
     };
     const popIds = ['systemsPopover', 'slicePopover', 'viewsPopover'];
@@ -960,14 +962,14 @@ async function main() {
     document.getElementById('sliceSlider').oninput = (e) => { state.sliceOffset = parseFloat(e.target.value); renderUI(); requestFrame(); };
     document.getElementById('sliceFlipBtn').onclick = () => { state.sliceFlip = !state.sliceFlip; requestFrame(); };
 
-    const ORIENTS = { A: [0, 0.05], P: [Math.PI, 0.05], S: [0, 1.32], I: [0, -1.32], L: [-Math.PI / 2, 0.05], R: [Math.PI / 2, 0.05] };
+    const ORIENTS = { A: [0, 0.05], P: [Math.PI, 0.05], S: [0, 1.32], I: [0, -1.32], L: [Math.PI / 2, 0.05], R: [-Math.PI / 2, 0.05] };
     document.querySelectorAll('[data-orient]').forEach((b) => {
       b.onclick = () => { const [y, p] = ORIENTS[b.dataset.orient]; state.cam.gYaw = y; state.cam.gPitch = p; state.cam.gDist = 2.85; state.cam.gTx = 0; state.cam.gTy = -0.05; state.cam.gTz = 0; requestFrame(); };
     });
     document.getElementById('resetCamBtn').onclick = () => {
       state.layers = { cortical: 'solid', midbrain: 'solid', deep: 'solid' }; state.hemi = { left: true, right: true };
       state.isolatedId = null; state.sliceAxis = 'none'; state.restoreSnap = null;
-      state.cam.gYaw = -0.74; state.cam.gPitch = 0.28; state.cam.gDist = 3.15; state.cam.gTx = 0; state.cam.gTy = -0.06; state.cam.gTz = 0;
+      state.cam.gYaw = 0.74; state.cam.gPitch = 0.28; state.cam.gDist = 3.15; state.cam.gTx = 0; state.cam.gTy = -0.06; state.cam.gTz = 0;
       renderUI(); requestFrame();
     };
 

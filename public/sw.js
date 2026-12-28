@@ -1,9 +1,8 @@
-const CACHE_NAME = 'neuroatlas-3d-v2';
+const CACHE_NAME = 'neuroatlas-3d-v3';
 const CORE_ASSETS = [
   '/',
   '/index.html',
   '/manifest.webmanifest',
-  '/models/manifest.json',
   '/icons/favicon.svg',
   '/icons/icon-192.png',
   '/icons/icon-512.png',
@@ -47,7 +46,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Cache-first for compressed 3D GLB packs, immutable bundles, icons & manifest
+  // Cache-first for content-hashed 3D GLB packs, immutable bundles, icons & manifest
   if (
     url.pathname.startsWith('/models/') ||
     url.pathname.startsWith('/assets/') ||

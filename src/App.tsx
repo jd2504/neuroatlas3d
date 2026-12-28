@@ -1,6 +1,7 @@
 import { Suspense, lazy, useEffect, useRef } from 'react';
 import { LAYER_LABELS, STRUCTURE_BY_ID } from './data/atlasCatalog';
 import { hasSeenTutorial, markTutorialSeen } from './lib/localPreferences';
+import { isQuestionOpen } from './lib/studyLogic';
 import { useAtlasStore } from './store/useAtlasStore';
 import { BrainViewport } from './components/viewport/BrainViewport';
 import { OrientationGizmo } from './components/viewport/OrientationGizmo';
@@ -35,6 +36,7 @@ export function App() {
   const proGateFeature = useAtlasStore((s) => s.proGateFeature);
   const tutorialOpen = useAtlasStore((s) => s.tutorialOpen);
   const backupOpen = useAtlasStore((s) => s.backupOpen);
+  const hideNames = useAtlasStore(isQuestionOpen);
   const hydrateFsrs = useAtlasStore((s) => s.hydrateFsrs);
   const hydrateUserData = useAtlasStore((s) => s.hydrateUserData);
   const hydrateBilling = useAtlasStore((s) => s.hydrateBilling);
@@ -175,7 +177,7 @@ export function App() {
             </div>
           )}
 
-          {hoveredStructure && (
+          {hoveredStructure && !hideNames && (
             <div className="hover-hud" role="status" aria-live="polite">
               <span
                 className="color-dot"

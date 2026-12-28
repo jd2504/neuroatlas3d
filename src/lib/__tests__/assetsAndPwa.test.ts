@@ -54,9 +54,9 @@ describe('Phase 3 M2 — PWA & Native Icons + Splash Screens', () => {
     expect(html).toContain('apple-mobile-web-app-capable');
   });
 
-  it('upgrades public/sw.js to v2 with icon/manifest caching and offline navigation fallback', () => {
+  it('upgrades public/sw.js to v3 with icon/manifest caching and offline navigation fallback', () => {
     const sw = readFileSync(resolve(ROOT, 'public/sw.js'), 'utf8');
-    expect(sw).toContain("const CACHE_NAME = 'neuroatlas-3d-v2'");
+    expect(sw).toContain("const CACHE_NAME = 'neuroatlas-3d-v3'");
     expect(sw).toContain('/icons/');
     expect(sw).toContain('/manifest.webmanifest');
     expect(sw).toContain("req.mode === 'navigate'");

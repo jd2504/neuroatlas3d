@@ -56,7 +56,9 @@ describe('Phase 3 M4 — First-Run Tutorial & Offline JSON Backup/Restore', () =
   });
 
   it('round-trips a checksum-verified NeuroAtlasBackupV1 envelope cleanly', () => {
-    const card = scheduleFsrsCard(createInitialCard('L_deep_hippocampus', 1000), 3, 1000);
+    const first = scheduleFsrsCard(createInitialCard('L_deep_hippocampus', 1000), 3, 1000);
+    const card = scheduleFsrsCard(first, 3, first.dueAt);
+    expect(card.correctStreak).toBe(2);
     const view = makeView('user_view_1', 2000);
     const note: StructureNote = {
       structureId: 'L_deep_hippocampus',
@@ -82,6 +84,7 @@ describe('Phase 3 M4 — First-Run Tutorial & Offline JSON Backup/Restore', () =
     expect(parsed.valid).toBe(true);
     expect(parsed.warnings).toHaveLength(0);
     expect(parsed.payload?.data.fsrsCards).toHaveLength(1);
+    expect(parsed.payload?.data.fsrsCards[0].correctStreak).toBe(2);
     expect(parsed.payload?.data.savedViews).toHaveLength(1);
     expect(parsed.payload?.data.structureNotes[0].note).toContain('Papez');
   });
