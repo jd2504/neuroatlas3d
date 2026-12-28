@@ -23,7 +23,7 @@ export const CURATED_VIEWS: SavedCameraView[] = [
     description: 'Right hemisphere hidden to expose Corpus Callosum, Cingulate, Thalamus, and Brainstem.',
     isBuiltIn: true,
     createdAt: 1,
-    camera: { position: [2.25, 0.12, 0.18], target: [0, -0.02, -0.02] },
+    camera: { position: [-2.25, 0.12, 0.18], target: [0, -0.02, -0.02] },
     layers: { cortical: 'solid', midbrain: 'solid', deep: 'solid' },
     systems: {
       ...ALL_SYSTEMS_OFF,
@@ -46,7 +46,7 @@ export const CURATED_VIEWS: SavedCameraView[] = [
     description: 'Ghosted cortex framing Hippocampus, Amygdala, Fornix, Mammillary Bodies, and Thalamus.',
     isBuiltIn: true,
     createdAt: 2,
-    camera: { position: [-1.45, 0.35, 1.35], target: [0, -0.04, -0.05] },
+    camera: { position: [1.45, 0.35, 1.35], target: [0, -0.04, -0.05] },
     layers: { cortical: 'ghost', midbrain: 'hidden', deep: 'solid' },
     systems: {
       ...ALL_SYSTEMS_OFF,
@@ -66,7 +66,7 @@ export const CURATED_VIEWS: SavedCameraView[] = [
     description: 'Anterior-inferior focus on Midbrain, Pons, Medulla, Cerebellum, and all 12 Cranial Nerves.',
     isBuiltIn: true,
     createdAt: 3,
-    camera: { position: [0.95, -0.58, 1.52], target: [0, -0.32, -0.15] },
+    camera: { position: [-0.95, -0.58, 1.52], target: [0, -0.32, -0.15] },
     layers: { cortical: 'ghost', midbrain: 'solid', deep: 'hidden' },
     systems: {
       ...ALL_SYSTEMS_OFF,
@@ -86,7 +86,7 @@ export const CURATED_VIEWS: SavedCameraView[] = [
     description: 'Ghosted cortex with Vertebrobasilar, ICA, ACA, MCA, PCA, AComm, and PComm arterial ring.',
     isBuiltIn: true,
     createdAt: 4,
-    camera: { position: [0.65, -0.95, 1.45], target: [0, -0.22, 0.02] },
+    camera: { position: [-0.65, -0.95, 1.45], target: [0, -0.22, 0.02] },
     layers: { cortical: 'ghost', midbrain: 'solid', deep: 'solid' },
     systems: {
       ...ALL_SYSTEMS_OFF,
@@ -106,7 +106,7 @@ export const CURATED_VIEWS: SavedCameraView[] = [
     description: 'Axial 3D slice through midbrain exposing Substantia Nigra, Red Nuclei, Peduncles & Colliculi.',
     isBuiltIn: true,
     createdAt: 5,
-    camera: { position: [-1.15, 1.55, 1.35], target: [0, -0.18, -0.10] },
+    camera: { position: [1.15, 1.55, 1.35], target: [0, -0.18, -0.10] },
     layers: { cortical: 'ghost', midbrain: 'solid', deep: 'solid' },
     systems: {
       ...ALL_SYSTEMS_OFF,

@@ -9,6 +9,7 @@ import {
 } from '../lib/bookmarksDb';
 import { hasFeatureAccess } from '../lib/entitlements';
 import { createInitialCard, loadAllFsrsCards, saveFsrsCard, scheduleFsrsCard } from '../lib/fsrs';
+import { isPinnedMode, isQuestionOpen } from '../lib/studyLogic';
 import type {
   AnatomicalSystemId,
   AtlasManifest,
@@ -29,8 +30,9 @@ import type {
   ViewSnapshot,
 } from '../types/anatomy';
 
+// Scene axes: +X = patient left, +Y = superior, +Z = anterior (see assets-pipeline/gifti.ts)
 export const DEFAULT_CAMERA: CameraFocusPreset = {
-  position: [-2.15, 0.72, 2.35],
+  position: [2.15, 0.72, 2.35],
   target: [0, -0.08, 0],
 };
 
@@ -42,8 +44,8 @@ export const ORIENTATION_PRESETS: Record<
   P: { label: 'Posterior', position: [0, 0.05, -2.55], target: [0, -0.04, 0] },
   S: { label: 'Superior', position: [0, 2.65, 0.15], target: [0, -0.04, 0] },
   I: { label: 'Inferior', position: [0, -2.65, 0.15], target: [0, -0.04, 0] },
-  L: { label: 'Left Lateral', position: [-2.55, 0.05, 0], target: [0, -0.04, 0] },
-  R: { label: 'Right Lateral', position: [2.55, 0.05, 0], target: [0, -0.04, 0] },
+  L: { label: 'Left Lateral', position: [2.55, 0.05, 0], target: [0, -0.04, 0] },
+  R: { label: 'Right Lateral', position: [-2.55, 0.05, 0], target: [0, -0.04, 0] },
 };
 
 const NEXT_LAYER_MODE: Record<LayerVisibilityMode, LayerVisibilityMode> = {
@@ -143,6 +145,9 @@ export interface AtlasStoreState {
   studyFeedback: { correct: boolean; message: string; tappedId?: string } | null;
   studyFlashcardFlipped: boolean;
   studyHintShown: boolean;
+  studyGraded: boolean; // the current card already has its one grade
+  studyRevealed: boolean; // the student asked to be shown the target
+  studyPeelMode: boolean; // taps hide structures instead of answering
   studySessionStats: { attempted: number; correct: number };
   fsrsCards: Record<string, FsrsCardState>;
 
@@ -158,6 +163,7 @@ export interface AtlasStoreState {
   flipFlashcard: () => void;
   nextStudyCard: () => void;
   submitModelTapForStudy: (structureId: string) => void;
+  toggleStudyPeelMode: () => void;
   setStudyFeedback: (feedback: { correct: boolean; message: string; tappedId?: string } | null) => void;
   recordStudyAttempt: (correct: boolean) => void;
   rateCurrentStudyCard: (rating: FsrsRating) => Promise<void>;
@@ -202,6 +208,66 @@ function pickNextStudyStructure(
   });
 
   return filtered[0].id;
+}
+
+/**
+ * State for a fresh quiz card. Every study entry point goes through this, so a card can never start
+ * with its target hidden by an earlier slice, hemisphere, layer or hide action.
+ */
+function startStudyCard(
+  state: AtlasStoreState,
+  mode: StudyMode,
+  targetId: string,
+): Partial<AtlasStoreState> {
+  const target = STRUCTURE_BY_ID[targetId];
+  const base: Partial<AtlasStoreState> = {
+    studyMode: mode,
+    studyTargetId: targetId,
+    studyFeedback: null,
+    studyFlashcardFlipped: false,
+    studyHintShown: false,
+    studyGraded: false,
+    studyRevealed: false,
+    studyPeelMode: false,
+    selectedId: null,
+    hoveredId: null,
+    isolatedId: null,
+    hiddenStructureIds: [],
+    hemispheres: { left: true, right: true },
+    sliceAxis: 'none',
+    sliceOffset: 0,
+  };
+  if (!target) return base;
+
+  const layers = { ...state.layers };
+  if (isPinnedMode(mode)) {
+    if (target.layer !== 'cortical' && layers.cortical === 'solid') layers.cortical = 'ghost';
+    layers[target.layer] = 'solid';
+    return {
+      ...base,
+      layers,
+      systems: { ...state.systems, [target.system]: true },
+      cameraRequest: {
+        position: target.cameraFocus.position,
+        target: target.cameraFocus.target,
+        nonce: Date.now() + Math.random(),
+      },
+    };
+  }
+
+  // Find and vignette modes switch everything on and start from the default camera, so neither the
+  // visible anatomy nor the previous card's framing hints at the answer
+  for (const layer of Object.keys(layers) as PrimaryLayerId[]) {
+    if (layers[layer] === 'hidden') layers[layer] = 'solid';
+  }
+  const systems = { ...state.systems };
+  for (const system of Object.keys(systems) as AnatomicalSystemId[]) systems[system] = true;
+  return {
+    ...base,
+    layers,
+    systems,
+    cameraRequest: { ...DEFAULT_CAMERA, nonce: Date.now() + Math.random() },
+  };
 }
 
 export const useAtlasStore = create<AtlasStoreState>((set, get) => ({
@@ -425,7 +491,8 @@ export const useAtlasStore = create<AtlasStoreState>((set, get) => ({
   selectStructure: (id, opts) => {
     const state = get();
     if (state.studyOpen && id && (state.studyMode === 'find_on_model' || state.studyMode === 'clinical_vignette')) {
-      state.submitModelTapForStudy(id);
+      if (state.studyPeelMode) state.hideStructure(id);
+      else state.submitModelTapForStudy(id);
       return;
     }
     set({ selectedId: id });
@@ -493,6 +560,22 @@ export const useAtlasStore = create<AtlasStoreState>((set, get) => ({
         nonce: Date.now() + Math.random(),
       },
     });
+
+    // Looking up the answer while a find question is open counts as a miss, and ends the question
+    if (id === state.studyTargetId && !isPinnedMode(state.studyMode) && isQuestionOpen(state)) {
+      set({
+        studyRevealed: true,
+        studyPeelMode: false,
+        studyFeedback: {
+          correct: false,
+          message: `Shown: ${target.name}. This card will come back soon.`,
+        },
+      });
+      if (!state.studyGraded) {
+        state.recordStudyAttempt(false);
+        void get().rateCurrentStudyCard(1);
+      }
+    }
   },
 
   snapOrientation: (dir) => {
@@ -629,6 +712,9 @@ export const useAtlasStore = create<AtlasStoreState>((set, get) => ({
   studyFeedback: null,
   studyFlashcardFlipped: false,
   studyHintShown: false,
+  studyGraded: false,
+  studyRevealed: false,
+  studyPeelMode: false,
   studySessionStats: { attempted: 0, correct: 0 },
   fsrsCards: {},
 
@@ -644,38 +730,11 @@ export const useAtlasStore = create<AtlasStoreState>((set, get) => ({
     const targetId =
       initialStructureId ??
       pickNextStudyStructure(activeMode, state.studyFilterLayer, state.studyDueOnly, state.fsrsCards);
-    const snapshot = state.restoreSnapshot ?? captureSnapshot(state);
-
     set({
+      ...startStudyCard(state, activeMode, targetId),
       studyOpen: true,
-      studyMode: activeMode,
-      studyTargetId: targetId,
-      studyFeedback: null,
-      studyFlashcardFlipped: false,
-      studyHintShown: false,
-      selectedId: null,
-      restoreSnapshot: snapshot,
+      restoreSnapshot: state.restoreSnapshot ?? captureSnapshot(state),
     });
-
-    if (activeMode === 'pin_identify' || activeMode === 'flashcards') {
-      const target = STRUCTURE_BY_ID[targetId];
-      if (target) {
-        const nextLayers = { ...get().layers };
-        if (target.layer !== 'cortical' && nextLayers.cortical === 'solid') {
-          nextLayers.cortical = 'ghost';
-        }
-        nextLayers[target.layer] = 'solid';
-        set((s) => ({
-          layers: nextLayers,
-          systems: { ...s.systems, [target.system]: true },
-          cameraRequest: {
-            position: target.cameraFocus.position,
-            target: target.cameraFocus.target,
-            nonce: Date.now() + Math.random(),
-          },
-        }));
-      }
-    }
   },
 
   closeStudy: () => {
@@ -686,66 +745,30 @@ export const useAtlasStore = create<AtlasStoreState>((set, get) => ({
       studyFeedback: null,
       studyFlashcardFlipped: false,
       studyHintShown: false,
+      studyGraded: false,
+      studyRevealed: false,
+      studyPeelMode: false,
+      hiddenStructureIds: state.restoreSnapshot?.hiddenStructureIds ?? [],
       shadingMode: state.studyTissueExam ? 'atlas' : state.shadingMode,
     });
   },
 
   setStudyMode: (mode) => {
-    const state = get();
-    const targetId = pickNextStudyStructure(mode, state.studyFilterLayer, state.studyDueOnly, state.fsrsCards);
-    set({
-      studyMode: mode,
-      studyTargetId: targetId,
-      studyFeedback: null,
-      studyFlashcardFlipped: false,
-      studyHintShown: false,
-    });
-    if (mode === 'pin_identify' || mode === 'flashcards') {
-      const target = STRUCTURE_BY_ID[targetId];
-      if (target) {
-        const nextLayers = { ...get().layers };
-        if (target.layer !== 'cortical' && nextLayers.cortical === 'solid') {
-          nextLayers.cortical = 'ghost';
-        }
-        nextLayers[target.layer] = 'solid';
-        set((s) => ({
-          layers: nextLayers,
-          systems: { ...s.systems, [target.system]: true },
-          cameraRequest: {
-            position: target.cameraFocus.position,
-            target: target.cameraFocus.target,
-            nonce: Date.now() + Math.random(),
-          },
-        }));
-      }
-    }
+    const s = get();
+    const targetId = pickNextStudyStructure(mode, s.studyFilterLayer, s.studyDueOnly, s.fsrsCards);
+    set(startStudyCard(s, mode, targetId));
   },
 
   setStudyFilterLayer: (layer) => {
-    const state = get();
-    const targetId = pickNextStudyStructure(state.studyMode, layer, state.studyDueOnly, state.fsrsCards);
-    set({
-      studyFilterLayer: layer,
-      studyTargetId: targetId,
-      studyFeedback: null,
-      studyFlashcardFlipped: false,
-      studyHintShown: false,
-    });
-    if (state.studyMode === 'pin_identify' || state.studyMode === 'flashcards') {
-      get().focusStructure(targetId);
-    }
+    const s = get();
+    const targetId = pickNextStudyStructure(s.studyMode, layer, s.studyDueOnly, s.fsrsCards);
+    set({ ...startStudyCard(s, s.studyMode, targetId), studyFilterLayer: layer });
   },
 
   setStudyDueOnly: (dueOnly) => {
-    const state = get();
-    const targetId = pickNextStudyStructure(state.studyMode, state.studyFilterLayer, dueOnly, state.fsrsCards);
-    set({
-      studyDueOnly: dueOnly,
-      studyTargetId: targetId,
-      studyFeedback: null,
-      studyFlashcardFlipped: false,
-      studyHintShown: false,
-    });
+    const s = get();
+    const targetId = pickNextStudyStructure(s.studyMode, s.studyFilterLayer, dueOnly, s.fsrsCards);
+    set({ ...startStudyCard(s, s.studyMode, targetId), studyDueOnly: dueOnly });
   },
 
   setStudyTissueExam: (enabled) =>
@@ -761,50 +784,27 @@ export const useAtlasStore = create<AtlasStoreState>((set, get) => ({
   flipFlashcard: () => set((s) => ({ studyFlashcardFlipped: !s.studyFlashcardFlipped })),
 
   nextStudyCard: () => {
-    const state = get();
+    const s = get();
     const nextId = pickNextStudyStructure(
-      state.studyMode,
-      state.studyFilterLayer,
-      state.studyDueOnly,
-      state.fsrsCards,
-      state.studyTargetId,
+      s.studyMode,
+      s.studyFilterLayer,
+      s.studyDueOnly,
+      s.fsrsCards,
+      s.studyTargetId,
     );
-    set({
-      studyTargetId: nextId,
-      studyFeedback: null,
-      studyFlashcardFlipped: false,
-      studyHintShown: false,
-    });
-    if (state.studyMode === 'pin_identify' || state.studyMode === 'flashcards') {
-      const target = STRUCTURE_BY_ID[nextId];
-      if (target) {
-        const nextLayers = { ...get().layers };
-        if (target.layer !== 'cortical' && nextLayers.cortical === 'solid') {
-          nextLayers.cortical = 'ghost';
-        }
-        nextLayers[target.layer] = 'solid';
-        set((s) => ({
-          layers: nextLayers,
-          systems: { ...s.systems, [target.system]: true },
-          cameraRequest: {
-            position: target.cameraFocus.position,
-            target: target.cameraFocus.target,
-            nonce: Date.now() + Math.random(),
-          },
-        }));
-      }
-    }
+    set(startStudyCard(s, s.studyMode, nextId));
   },
+
+  toggleStudyPeelMode: () => set((s) => ({ studyPeelMode: !s.studyPeelMode })),
 
   submitModelTapForStudy: (tappedId) => {
     const state = get();
-    if (!state.studyTargetId) return;
+    if (!state.studyTargetId || !isQuestionOpen(state)) return;
     const target = STRUCTURE_BY_ID[state.studyTargetId];
     const tapped = STRUCTURE_BY_ID[tappedId];
     if (!target || !tapped) return;
 
     const isCorrect = tappedId === state.studyTargetId;
-    state.recordStudyAttempt(isCorrect);
     set({
       studyFeedback: {
         correct: isCorrect,
@@ -814,8 +814,10 @@ export const useAtlasStore = create<AtlasStoreState>((set, get) => ({
           : `You tapped ${tapped.name}. Keep exploring or reveal the target.`,
       },
     });
-    if (isCorrect) {
-      void get().rateCurrentStudyCard(3);
+    // Only the first tap is graded, so finding it after several misses is not scored as recall
+    if (!state.studyGraded) {
+      state.recordStudyAttempt(isCorrect);
+      void get().rateCurrentStudyCard(isCorrect ? 3 : 1);
     }
   },
 
@@ -836,6 +838,7 @@ export const useAtlasStore = create<AtlasStoreState>((set, get) => ({
       state.fsrsCards[state.studyTargetId] ?? createInitialCard(state.studyTargetId);
     const updated = scheduleFsrsCard(existing, rating);
     set((s) => ({
+      studyGraded: true,
       fsrsCards: { ...s.fsrsCards, [updated.structureId]: updated },
     }));
     await saveFsrsCard(updated);

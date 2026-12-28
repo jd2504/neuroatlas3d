@@ -5,8 +5,12 @@ import { OrbitControls } from '@react-three/drei';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import { ATLAS_STRUCTURES } from '../../data/atlasCatalog';
 import { DEFAULT_CAMERA, useAtlasStore } from '../../store/useAtlasStore';
+import modelVersion from '../../data/generatedModelVersion.json';
 import type { AtlasManifest, PackId } from '../../types/anatomy';
 import { BrainPackMesh } from './BrainPackMesh';
+
+/** The content hash changes with the models, so caches can never pair old models with new code. */
+const versionedUrl = (file: string) => `${file}?v=${modelVersion.version}`;
 
 const FALLBACK_PACKS: { id: PackId; file: string }[] = [
   { id: 'cortex', file: '/models/cortex.glb' },
@@ -187,7 +191,7 @@ function BrainScene() {
         ? new THREE.Vector3(0, -sign, 0)
         : sliceAxis === 'coronal'
           ? new THREE.Vector3(0, 0, -sign)
-          : new THREE.Vector3(-sign, 0, 0);
+          : new THREE.Vector3(sign, 0, 0); // scene +X is patient left
     return new THREE.Plane(normal, sign * sliceOffset);
   }, [sliceAxis, sliceOffset, sliceFlip]);
 
@@ -223,7 +227,7 @@ function BrainScene() {
           <BrainPackMesh
             key={pack.id}
             packId={pack.id}
-            fileUrl={pack.file}
+            fileUrl={versionedUrl(pack.file)}
             clipPlane={clipPlane}
           />
         ))}
@@ -239,7 +243,7 @@ export function BrainViewport() {
   const setManifest = useAtlasStore((s) => s.setManifest);
 
   useEffect(() => {
-    fetch('/models/manifest.json')
+    fetch(versionedUrl('/models/manifest.json'))
       .then((r) => (r.ok ? r.json() : null))
       .then((data: AtlasManifest | null) => {
         if (data) setManifest(data);

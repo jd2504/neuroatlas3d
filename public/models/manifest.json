@@ -1,7 +1,7 @@
 {
   "schemaVersion": "2.0.0",
   "coordinateSpace": "MNI152_RAS_NORMALIZED",
-  "generatedAt": "2026-12-28T15:08:23.521Z",
+  "generatedAt": "2026-12-28T16:51:17.472Z",
   "packs": [
     {
       "id": "cortex",
@@ -80,7 +80,7 @@
         "R_ctx_transversetemporal"
       ],
       "triangleCount": 36845,
-      "byteSize": 476628,
+      "byteSize": 476928,
       "compressed": true
     },
     {
@@ -123,7 +123,7 @@
         "R_mb_sup_colliculus"
       ],
       "triangleCount": 19304,
-      "byteSize": 310308,
+      "byteSize": 309440,
       "compressed": true
     },
     {
@@ -158,8 +158,8 @@
         "R_deep_putamen",
         "R_deep_thalamus"
       ],
-      "triangleCount": 46024,
-      "byteSize": 350288,
+      "triangleCount": 46016,
+      "byteSize": 349940,
       "compressed": true
     },
     {
@@ -187,7 +187,7 @@
         "R_wm_uncinate"
       ],
       "triangleCount": 13104,
-      "byteSize": 330672,
+      "byteSize": 329360,
       "compressed": true
     },
     {
@@ -215,7 +215,7 @@
         "R_vasc_transverse_sinus"
       ],
       "triangleCount": 6552,
-      "byteSize": 117668,
+      "byteSize": 117204,
       "compressed": true
     }
   ]

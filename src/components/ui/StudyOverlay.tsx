@@ -4,6 +4,7 @@ import {
   CheckCircle2,
   Clock,
   Eye,
+  Layers2,
   GraduationCap,
   HelpCircle,
   Lightbulb,
@@ -20,6 +21,7 @@ import {
 } from '../../data/atlasCatalog';
 import { createInitialCard, formatIntervalPreview } from '../../lib/fsrs';
 import { evaluateAnatomyAnswer, generateSmartDistractors } from '../../lib/fuzzyMatch';
+import { MASTERY_STREAK, isQuestionOpen, summarizeMastery } from '../../lib/studyLogic';
 import { useAtlasStore } from '../../store/useAtlasStore';
 import type { FsrsRating, PrimaryLayerId, StudyMode } from '../../types/anatomy';
 
@@ -53,6 +55,12 @@ export function StudyOverlay() {
   const studySessionStats = useAtlasStore((s) => s.studySessionStats);
   const fsrsCards = useAtlasStore((s) => s.fsrsCards);
 
+  const questionOpen = useAtlasStore(isQuestionOpen);
+  const studyPeelMode = useAtlasStore((s) => s.studyPeelMode);
+  const hiddenCount = useAtlasStore((s) => s.hiddenStructureIds.length);
+  const toggleStudyPeelMode = useAtlasStore((s) => s.toggleStudyPeelMode);
+  const unhideAllStructures = useAtlasStore((s) => s.unhideAllStructures);
+
   const closeStudy = useAtlasStore((s) => s.closeStudy);
   const setStudyMode = useAtlasStore((s) => s.setStudyMode);
   const setStudyFilterLayer = useAtlasStore((s) => s.setStudyFilterLayer);
@@ -78,12 +86,13 @@ export function StudyOverlay() {
 
   const masteryByLayer = useMemo(() => {
     const layers: PrimaryLayerId[] = ['cortical', 'midbrain', 'deep'];
-    return layers.map((layer) => {
-      const all = ATLAS_STRUCTURES.filter((s) => s.layer === layer);
-      const studied = all.filter((s) => (fsrsCards[s.id]?.reps ?? 0) > 0).length;
-      const pct = all.length > 0 ? Math.round((studied / all.length) * 100) : 0;
-      return { layer, studied, total: all.length, pct };
-    });
+    return layers.map((layer) => ({
+      layer,
+      ...summarizeMastery(
+        ATLAS_STRUCTURES.filter((s) => s.layer === layer),
+        fsrsCards,
+      ),
+    }));
   }, [fsrsCards]);
 
   if (!studyOpen || !target) return null;
@@ -94,6 +103,37 @@ export function StudyOverlay() {
     studySessionStats.attempted > 0
       ? Math.round((studySessionStats.correct / studySessionStats.attempted) * 100)
       : null;
+
+  const peelControls = (
+    <div className="study-peel">
+      <div className="study-btn-row">
+        <button
+          type="button"
+          id="study-peel-btn"
+          className="secondary-btn"
+          aria-pressed={studyPeelMode}
+          disabled={!questionOpen}
+          onClick={toggleStudyPeelMode}
+        >
+          <Layers2 size={14} /> {studyPeelMode ? 'Stop peeling' : 'Peel layers'}
+        </button>
+        <button
+          type="button"
+          id="study-unpeel-btn"
+          className="secondary-btn"
+          disabled={hiddenCount === 0}
+          onClick={unhideAllStructures}
+        >
+          <RotateCw size={14} /> Put back
+        </button>
+      </div>
+      <p className="study-peel-note">
+        {studyPeelMode
+          ? 'Tap structures to remove them. Taps are not graded while peeling.'
+          : 'Your first tap is graded. Peel layers to reach deep structures.'}
+      </p>
+    </div>
+  );
 
   const handleMcSelect = async (choiceId: string) => {
     const correct = choiceId === target.id;
@@ -152,17 +192,25 @@ export function StudyOverlay() {
       </div>
 
       {/* Phase 2: Per-Layer Mastery Progress Bars */}
-      <div className="mastery-strip" aria-label="FSRS Layer Mastery">
+      <div className="mastery-strip" aria-label="Mastery by layer">
         {masteryByLayer.map((m) => (
-          <div key={m.layer} className="mastery-item">
+          <div
+            key={m.layer}
+            className="mastery-item"
+            title={`${m.mastered} mastered, ${m.learning} still learning. Mastered means recalled correctly in ${MASTERY_STREAK} spaced reviews in a row.`}
+          >
             <div className="mastery-meta">
               <span>{LAYER_LABELS[m.layer]}</span>
               <code>
-                {m.studied}/{m.total}
+                {m.mastered}/{m.total}
               </code>
             </div>
             <div className="mastery-track">
-              <div className="mastery-fill" style={{ width: `${m.pct}%` }} />
+              <div className="mastery-fill" style={{ width: `${(m.mastered / m.total) * 100}%` }} />
+              <div
+                className="mastery-fill mastery-fill--learning"
+                style={{ width: `${(m.learning / m.total) * 100}%` }}
+              />
             </div>
           </div>
         ))}
@@ -315,10 +363,12 @@ export function StudyOverlay() {
                 type="button"
                 className="secondary-btn"
                 onClick={() => searchRevealStructure(target.id)}
+                disabled={!questionOpen}
               >
                 <Eye size={14} /> Reveal Target
               </button>
             </div>
+            {peelControls}
           </div>
         )}
 
@@ -350,10 +400,12 @@ export function StudyOverlay() {
                 type="button"
                 className="secondary-btn"
                 onClick={() => searchRevealStructure(target.id)}
+                disabled={!questionOpen}
               >
                 <Eye size={14} /> Show Lesion
               </button>
             </div>
+            {peelControls}
           </div>
         )}
 

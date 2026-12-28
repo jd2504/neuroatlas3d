@@ -585,8 +585,8 @@ function buildCorticalCatalog(): AtlasStructure[] {
         clinicalCorrelates: side === 'left' ? spec.clinicalLeft : spec.clinicalRight,
         vignettePrompt: side === 'left' ? spec.vignetteLeft : spec.vignetteRight,
         cameraFocus: focusMap[meshNode] ?? {
-          target: [side === 'left' ? -0.35 : 0.35, 0.15, 0],
-          position: [side === 'left' ? -1.75 : 1.75, 0.45, 0.85],
+          target: [side === 'left' ? 0.35 : -0.35, 0.15, 0],
+          position: [side === 'left' ? 1.75 : -1.75, 0.45, 0.85],
         },
       });
     }

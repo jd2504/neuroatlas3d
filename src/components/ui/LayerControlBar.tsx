@@ -17,6 +17,7 @@ import {
 import { ATLAS_STRUCTURES, LAYER_LABELS, SYSTEM_LABELS } from '../../data/atlasCatalog';
 import { CURATED_VIEWS } from '../../data/curatedViews';
 import { triggerLightImpact } from '../../lib/haptics';
+import { isQuestionOpen } from '../../lib/studyLogic';
 import { findStructuresNearSlice, formatMniSliceCoordinate } from '../../lib/sliceUtils';
 import { useAtlasStore } from '../../store/useAtlasStore';
 import type {
@@ -67,6 +68,7 @@ export function LayerControlBar() {
   const toggleSystem = useAtlasStore((s) => s.toggleSystem);
   const toggleHemisphere = useAtlasStore((s) => s.toggleHemisphere);
 
+  const hideNames = useAtlasStore(isQuestionOpen);
   const sliceAxis = useAtlasStore((s) => s.sliceAxis);
   const sliceOffset = useAtlasStore((s) => s.sliceOffset);
   const sliceFlip = useAtlasStore((s) => s.sliceFlip);
@@ -240,7 +242,7 @@ export function LayerControlBar() {
                 value={sliceOffset}
                 onChange={(e) => setSliceOffset(parseFloat(e.target.value))}
               />
-              {intersectedStructures.length > 0 && (
+              {intersectedStructures.length > 0 && !hideNames && (
                 <div className="slice-intersections">
                   <span className="slice-int-label">At this plane:</span>
                   <div className="slice-int-chips">

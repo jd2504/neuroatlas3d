@@ -3,10 +3,18 @@ import type { AtlasStructure, SliceAxis } from '../types/anatomy';
 /**
  * Converts normalized scene sliceOffset into authentic MNI152 stereotactic millimeters.
  * Scene mapping from assets-pipeline/gifti.ts:
- *   x_gl = x_mni / 100
+ *   x_gl = -x_mni / 100   (scene +X is patient left)
  *   y_gl = (z_mni - 10) / 100
  *   z_gl = (y_mni + 18) / 100
+ *
+ * sliceOffset always runs in the anatomical direction (right, superior, anterior), so only the
+ * sagittal axis differs in sign from the scene. Use sliceOffsetToScene before comparing to geometry.
  */
+export function sliceOffsetToScene(axis: SliceAxis, offset: number): number {
+  return axis === 'sagittal' ? -offset : offset;
+}
+
+/** Converts a slice offset to millimeters for display. */
 export function formatMniSliceCoordinate(axis: SliceAxis, offset: number): string {
   if (axis === 'axial') {
     const zMm = Math.round(offset * 100 + 10);
@@ -35,12 +43,13 @@ export function findStructuresNearSlice(
   limit = 10,
 ): AtlasStructure[] {
   if (axis === 'none') return [];
+  const scenePos = sliceOffsetToScene(axis, offset);
   const axisIdx = axis === 'sagittal' ? 0 : axis === 'axial' ? 1 : 2;
 
   return structures
     .map((s) => ({
       structure: s,
-      dist: Math.abs(s.cameraFocus.target[axisIdx] - offset),
+      dist: Math.abs(s.cameraFocus.target[axisIdx] - scenePos),
     }))
     .filter((entry) => entry.dist <= toleranceSceneUnits)
     .sort((a, b) => a.dist - b.dist)
