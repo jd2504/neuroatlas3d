@@ -121,6 +121,7 @@ export interface FsrsCardState {
   lapses: number;
   dueAt: number; // epoch ms
   lastReviewedAt: number | null;
+  correctStreak?: number; // consecutive spaced correct reviews; absent on older saved cards
 }
 
 export type FeatureKey =

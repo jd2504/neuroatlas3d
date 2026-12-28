@@ -1,5 +1,5 @@
-const CACHE_NAME = 'neuroatlas-3d-v1';
-const CORE_ASSETS = ['/', '/index.html', '/models/manifest.json'];
+const CACHE_NAME = 'neuroatlas-3d-v2';
+const CORE_ASSETS = ['/', '/index.html'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(

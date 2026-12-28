@@ -1,0 +1,142 @@
+import { createHash } from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import * as THREE from 'three';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { mniMmToScene } from '../../../assets-pipeline/gifti';
+import {
+  type CheckMesh,
+  MIN_VISIBLE_FRACTION,
+  loadPackMeshes,
+  quizSurroundings,
+  signedVolume,
+  visibleFraction,
+} from '../../../assets-pipeline/mesh-checks';
+import { ATLAS_STRUCTURES } from '../../data/atlasCatalog';
+import modelVersion from '../../data/generatedModelVersion.json';
+import { ORIENTATION_PRESETS } from '../../store/useAtlasStore';
+import { migrateMirroredView } from '../bookmarksDb';
+import { raycastVisiblePart } from '../clippedRaycast';
+import { CURATED_VIEWS } from '../../data/curatedViews';
+import { findStructuresNearSlice } from '../sliceUtils';
+import { needsGhostedSurroundings } from '../studyLogic';
+
+const MODEL_DIR = path.resolve(process.cwd(), 'public/models');
+let meshes: CheckMesh[] = [];
+const mesh = (name: string) => meshes.find((m) => m.name === name)!;
+
+beforeAll(async () => {
+  meshes = await loadPackMeshes(MODEL_DIR);
+});
+
+/** Horizontal screen position of a structure from an orientation button; larger is further right. */
+function screenX(view: keyof typeof ORIENTATION_PRESETS, name: string): number {
+  const { position, target } = ORIENTATION_PRESETS[view];
+  const eye = new THREE.Vector3(...position);
+  const forward = new THREE.Vector3(...target).sub(eye).normalize();
+  const right = forward.clone().cross(new THREE.Vector3(0, 1, 0)).normalize();
+  return new THREE.Vector3(...mesh(name).center).sub(eye).dot(right);
+}
+
+describe('Model orientation', () => {
+  it('maps patient space to the scene without a reflection', () => {
+    const o = new THREE.Vector3(...mniMmToScene(0, 0, 0));
+    const axis = (x: number, y: number, z: number) =>
+      new THREE.Vector3(...mniMmToScene(x, y, z)).sub(o);
+    const handedness = axis(100, 0, 0).cross(axis(0, 100, 0)).dot(axis(0, 0, 100));
+    expect(handedness).toBeCloseTo(1);
+  });
+
+  it('shows the front of the brain on the correct side in both lateral views', () => {
+    expect(screenX('L', 'L_ctx_frontalpole')).toBeLessThan(screenX('L', 'L_ctx_lateraloccipital'));
+    expect(screenX('R', 'R_ctx_frontalpole')).toBeGreaterThan(
+      screenX('R', 'R_ctx_lateraloccipital'),
+    );
+  });
+
+  it('shows the patient left hemisphere on the viewer right from the front, and left from behind', () => {
+    expect(screenX('A', 'L_ctx_precentral')).toBeGreaterThan(screenX('A', 'R_ctx_precentral'));
+    expect(screenX('P', 'L_ctx_precentral')).toBeLessThan(screenX('P', 'R_ctx_precentral'));
+  });
+
+  it('lists structures from the side named by a sagittal slice', () => {
+    const near = findStructuresNearSlice('sagittal', 0.35, ATLAS_STRUCTURES); // X = +35 mm, right
+    expect(near.length).toBeGreaterThan(0);
+    expect(near.every((s) => s.hemisphere !== 'left')).toBe(true);
+  });
+
+  it('looks at the exposed left medial surface in the medial sagittal view', () => {
+    const view = CURATED_VIEWS.find((v) => v.id === 'preset_medial_sagittal')!;
+    expect(view.hemispheres).toEqual({ left: true, right: false });
+    expect(Math.sign(view.camera.position[0])).toBe(-Math.sign(mesh('L_ctx_precentral').center[0]));
+  });
+
+  it('reframes views saved on the mirrored model without touching their other settings', () => {
+    const old = { ...CURATED_VIEWS[0], camera: { position: [1, 2, 3], target: [0.5, 0, 0] } };
+    const moved = migrateMirroredView(old as (typeof CURATED_VIEWS)[number]);
+    expect(moved.camera).toEqual({ position: [-1, 2, 3], target: [-0.5, 0, 0] });
+    expect(moved.hemispheres).toEqual(old.hemispheres);
+  });
+});
+
+describe('Model surfaces', () => {
+  it('has outward-facing surfaces on every closed structure', () => {
+    // Cortical parcels are open patches of one surface, so each hemisphere is checked as a whole
+    const closed = meshes.filter((m) => m.pack !== 'cortex');
+    expect(closed).toHaveLength(87);
+    expect(closed.filter((m) => signedVolume(m) <= 0).map((m) => m.name)).toEqual([]);
+    for (const side of ['L_', 'R_']) {
+      const parts = meshes.filter((m) => m.pack === 'cortex' && m.name.startsWith(side));
+      const [cx, cy, cz] = mesh(`${side}ctx_insula`).center;
+      const volume = parts.reduce(
+        (sum, m) => sum + signedVolume({ ...m, tris: m.tris.map((v, i) => v - [cx, cy, cz][i % 3]) }),
+        0,
+      );
+      expect(volume).toBeGreaterThan(0);
+    }
+  });
+
+  it('records the content hash of the shipped models, so caches cannot serve old ones', () => {
+    const hash = createHash('sha256');
+    for (const pack of [
+      'cortex',
+      'midbrain_brainstem',
+      'deep_nuclei',
+      'white_matter',
+      'vasculature',
+    ]) {
+      hash.update(fs.readFileSync(path.join(MODEL_DIR, `${pack}.glb`)));
+    }
+    expect(hash.digest('hex').slice(0, 12)).toBe(modelVersion.version);
+  });
+
+  it('keeps every highlighted quiz target in view, ghosting its surroundings where needed', () => {
+    const hidden = ATLAS_STRUCTURES.filter((s) => {
+      if (needsGhostedSurroundings(s.id)) return false; // nothing solid is drawn around these
+      const m = mesh(s.meshNode);
+      return (
+        visibleFraction(m, quizSurroundings(m, meshes), s.cameraFocus.position) <
+        MIN_VISIBLE_FRACTION
+      );
+    });
+    expect(hidden.map((s) => s.id)).toEqual([]);
+    for (const id of ['L_mb_substantia_nigra', 'L_mb_red_nucleus', 'M_deep_subthalamic']) {
+      expect(needsGhostedSurroundings(id)).toBe(true);
+    }
+  }, 30_000);
+});
+
+describe('Tapping a sliced model', () => {
+  it('ignores the part removed by the slice', () => {
+    const box = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1));
+    const ray = new THREE.Raycaster(new THREE.Vector3(0, 5, 0), new THREE.Vector3(0, -1, 0));
+    const whole: THREE.Intersection[] = [];
+    raycastVisiblePart(box, null, ray, whole);
+    expect(whole.length).toBeGreaterThan(0);
+
+    const keepBelowZero = new THREE.Plane(new THREE.Vector3(0, -1, 0), 0);
+    const sliced: THREE.Intersection[] = [];
+    raycastVisiblePart(box, keepBelowZero, ray, sliced); // the top face at y = 0.5 is cut away
+    expect(sliced).toEqual([]);
+  });
+});

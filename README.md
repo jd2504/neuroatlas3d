@@ -10,7 +10,7 @@ Interactive cross-platform 3D neuroanatomy atlas built for medical, nursing, and
   - `white_matter.glb` — **16 white matter tracts**: corpus callosum (genu/body/splenium), anterior commissure, bilateral internal capsule, corticospinal tract, arcuate fasciculus, optic radiation/Meyer loop, cingulum, and uncinate fasciculus.
   - `vasculature.glb` — **16 vessels**: vertebral, basilar, bilateral ICA/ACA/MCA/PComm/PCA, AComm, superior sagittal sinus, and bilateral transverse/sigmoid sinuses.
 - **3D Engine & Exploration Tools (Phase 2)**: Render-on-demand (`frameloop="demand"`), Solid → Fresnel Ghost → Hidden layer toggles with adjustable **Ghost Translucency slider** (8%–60%), pass-through raycasting, single-plane Axial/Coronal/Sagittal slicing with live **MNI152 mm plane readout** & clickable **intersected structure chips**, **Atlas / Realistic Tissue / Okabe-Ito Color-Safe** shading modes, **5 Curated Clinical Views** + **IndexedDB Saved 3D Camera Views**, **7 Interactive Neural Circuits** (node-by-node 3D navigation), **Bookmarks & Personal Study Notes**, ranked clinical syndrome search with auto-ghost reveal + Restore view, swipeable 3-detent mobile bottom sheet, Capacitor native haptics, and offline PWA caching.
-- **Study & Spaced Repetition Suite**: 4 study modes (Pin & Identify MC/Free-Text, Find on 3D, Clinical Vignette → Tap Lesion, 3D Flashcards) with on-device FSRS persistence (IndexedDB), per-layer mastery progress bars, Due Now review queue, clinical hints, session accuracy tracking, and clean Free/Pro entitlement gates.
+- **Study & Spaced Repetition Suite**: 4 study modes (Pin & Identify MC/Free-Text, Find on 3D, Clinical Vignette → Tap Lesion, 3D Flashcards) with on-device FSRS persistence (IndexedDB), per-layer mastery bars (two spaced correct recalls in a row), Due Now review queue, clinical hints, session accuracy tracking, and clean Free/Pro entitlement gates.
 - **Native Mobile Shells**: Pre-configured Capacitor projects in [`ios/`](./ios) (Swift Package Manager + `@capacitor/haptics`) and [`android/`](./android) (Gradle + `@capacitor/haptics`) synced via `npm run cap:sync`.
 
 ## Development Commands
@@ -19,7 +19,7 @@ Interactive cross-platform 3D neuroanatomy atlas built for medical, nursing, and
 npm install
 npm run build:assets   # Rebuild all 5 Meshopt-compressed .glb packs, manifest.json & cameraFocus presets
 npm run dev            # Start Vite dev server on http://localhost:5173
-npm test               # Run Vitest suite (catalog/manifest parity, ranked search, FSRS, fuzzy matching)
+npm test               # Run Vitest suite (catalog/manifest parity, model orientation & winding, quiz logic, search, FSRS)
 npm run build          # Type-check and build production web/PWA bundle
 npm run lint           # Run Oxlint checks
 npm run cap:sync       # Build web assets and sync to Capacitor native iOS/Android shells

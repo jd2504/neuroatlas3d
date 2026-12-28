@@ -74,10 +74,14 @@ export function loadGiftiShape(filePath: string): Float32Array {
 
 /**
  * Converts MNI152 RAS millimeter coordinates (X=Right, Y=Anterior, Z=Superior)
- * into normalized Three.js Y-up RAS scene coordinates (1 unit = 100 mm, centered near brain centroid).
+ * into normalized Three.js Y-up scene coordinates (1 unit = 100 mm, centered near brain centroid).
+ *
+ * Scene axes: +X = patient LEFT, +Y = Superior, +Z = Anterior (the glTF "+Z forward" convention).
+ * X must be negated: swapping Y and Z alone is a reflection (determinant -1) and mirrors the brain.
+ * With the negation the mapping is a pure rotation, so left/right anatomy and triangle winding survive.
  */
 export function mniMmToScene(xMm: number, yMm: number, zMm: number): [number, number, number] {
-  return [xMm / 100, (zMm - 10) / 100, (yMm + 18) / 100];
+  return [-xMm / 100, (zMm - 10) / 100, (yMm + 18) / 100];
 }
 
 /**

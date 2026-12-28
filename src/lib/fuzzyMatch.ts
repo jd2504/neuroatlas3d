@@ -111,28 +111,44 @@ export function evaluateAnatomyAnswer(
   };
 }
 
+/** Smallest pool the wrong answers are drawn from, so choices vary between questions. */
+const MIN_DISTRACTOR_POOL = 8;
+
+function shuffled<T>(items: T[], random: () => number): T[] {
+  const out = [...items];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}
+
 /**
- * Generates smart multiple-choice distractors prioritizing structures from the
- * same anatomical system or primary layer so quizzes feel medically authentic.
+ * Picks wrong answers at random from the structures closest to the target, preferring its own
+ * system and then its layer. Options never include the target's left/right twin, and never sit on
+ * the opposite side, so laterality cannot give the answer away.
  */
 export function generateSmartDistractors(
   target: AtlasStructure,
   catalog: AtlasStructure[],
   count = 3,
+  random: () => number = Math.random,
 ): AtlasStructure[] {
-  const targetBase = stripLaterality(normalizeAnatomyText(target.name));
-  const pool = catalog.filter((s) => {
-    if (s.id === target.id) return false;
-    // Avoid picking contralateral twin as a confusing distractor unless needed
-    return stripLaterality(normalizeAnatomyText(s.name)) !== targetBase;
-  });
+  const baseName = (s: AtlasStructure) => stripLaterality(normalizeAnatomyText(s.name));
+  const distance = (s: AtlasStructure) =>
+    Math.hypot(...s.cameraFocus.target.map((v, i) => v - target.cameraFocus.target[i]));
+  const side = target.hemisphere === 'midline' ? 'left' : target.hemisphere;
 
-  const sameSystem = pool.filter((s) => s.system === target.system);
-  const sameLayer = pool.filter(
-    (s) => s.layer === target.layer && s.system !== target.system,
-  );
-  const others = pool.filter((s) => s.layer !== target.layer);
+  const usable = catalog
+    .filter((s) => s.id !== target.id && baseName(s) !== baseName(target))
+    .filter((s) => s.hemisphere === 'midline' || s.hemisphere === side)
+    .sort((a, b) => distance(a) - distance(b));
 
-  const ordered = [...sameSystem, ...sameLayer, ...others];
-  return ordered.slice(0, count);
+  const sameSystem = usable.filter((s) => s.system === target.system);
+  const sameLayer = usable.filter((s) => s.layer === target.layer && s.system !== target.system);
+  const others = usable.filter((s) => s.layer !== target.layer);
+
+  const poolSize = Math.max(MIN_DISTRACTOR_POOL, count);
+  const pool = [...sameSystem, ...sameLayer, ...others].slice(0, poolSize);
+  return shuffled(pool, random).slice(0, count);
 }

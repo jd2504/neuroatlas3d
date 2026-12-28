@@ -2,21 +2,36 @@ import { openDB, type IDBPDatabase } from 'idb';
 import type { SavedCameraView, StructureNote } from '../types/anatomy';
 
 const DB_NAME = 'neuroatlas_user_data_v1';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 const STORE_VIEWS = 'saved_views';
 const STORE_NOTES = 'structure_notes';
+
+/** Views saved before v2 were framed on the mirrored model; negating X keeps the same framing. */
+export function migrateMirroredView(view: SavedCameraView): SavedCameraView {
+  const flip = ([x, y, z]: [number, number, number]): [number, number, number] => [-x, y, z];
+  return {
+    ...view,
+    camera: { position: flip(view.camera.position), target: flip(view.camera.target) },
+  };
+}
 
 let userDbPromise: Promise<IDBPDatabase> | null = null;
 
 function getUserDb(): Promise<IDBPDatabase> {
   if (!userDbPromise) {
     userDbPromise = openDB(DB_NAME, DB_VERSION, {
-      upgrade(db) {
+      async upgrade(db, oldVersion, _newVersion, tx) {
         if (!db.objectStoreNames.contains(STORE_VIEWS)) {
           db.createObjectStore(STORE_VIEWS, { keyPath: 'id' });
         }
         if (!db.objectStoreNames.contains(STORE_NOTES)) {
           db.createObjectStore(STORE_NOTES, { keyPath: 'structureId' });
+        }
+        if (oldVersion === 1) {
+          const store = tx.objectStore(STORE_VIEWS);
+          for (const view of (await store.getAll()) as SavedCameraView[]) {
+            await store.put(migrateMirroredView(view));
+          }
         }
       },
     });

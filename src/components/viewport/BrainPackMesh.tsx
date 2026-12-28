@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { useThree, type ThreeEvent } from '@react-three/fiber';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -6,6 +6,8 @@ import { MeshoptDecoder } from 'meshoptimizer';
 import { STRUCTURE_BY_MESH_NODE } from '../../data/atlasCatalog';
 import { resolveStructureColor } from '../../lib/colorPalettes';
 import { triggerSelectionHaptic } from '../../lib/haptics';
+import { isPinnedMode, needsGhostedSurroundings } from '../../lib/studyLogic';
+import { raycastVisiblePart } from '../../lib/clippedRaycast';
 import { useAtlasStore } from '../../store/useAtlasStore';
 import type { AtlasStructure, LayerVisibilityMode, PackId } from '../../types/anatomy';
 
@@ -210,6 +212,13 @@ function SingleAnatomyMesh({
     };
   }, []);
 
+  const solidRaycast = useCallback(
+    function (this: THREE.Mesh, raycaster: THREE.Raycaster, intersects: THREE.Intersection[]) {
+      raycastVisiblePart(this, clipPlane, raycaster, intersects);
+    },
+    [clipPlane],
+  );
+
   if (effectiveMode === 'hidden') return null;
 
   if (effectiveMode === 'ghost') {
@@ -260,6 +269,7 @@ function SingleAnatomyMesh({
         name={structure.meshNode}
         geometry={geometry}
         material={materials.solid}
+        raycast={solidRaycast}
         castShadow
         receiveShadow
         onClick={handleClick}
@@ -370,6 +380,9 @@ export function BrainPackMesh({ packId, fileUrl, clipPlane }: BrainPackMeshProps
     };
   }, [packId, fileUrl, setPackLoading, markPackLoaded, invalidate]);
 
+  const pinnedId = studyOpen && isPinnedMode(studyMode) ? studyTargetId : null;
+  const ghostAroundPin = pinnedId !== null && needsGhostedSurroundings(pinnedId);
+
   return (
     <group name={`pack_${packId}`}>
       {entries.map((entry) => {
@@ -392,10 +405,12 @@ export function BrainPackMesh({ packId, fileUrl, clipPlane }: BrainPackMeshProps
           effectiveMode = structure.id === isolatedId ? 'solid' : 'ghost';
         }
 
-        const isStudyPinned =
-          studyOpen &&
-          (studyMode === 'pin_identify' || studyMode === 'flashcards') &&
-          studyTargetId === structure.id;
+        const isStudyPinned = pinnedId === structure.id;
+        if (isStudyPinned) {
+          effectiveMode = 'solid';
+        } else if (ghostAroundPin && effectiveMode === 'solid') {
+          effectiveMode = 'ghost';
+        }
 
         return (
           <SingleAnatomyMesh

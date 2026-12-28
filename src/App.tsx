@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { LAYER_LABELS, STRUCTURE_BY_ID } from './data/atlasCatalog';
+import { isQuestionOpen } from './lib/studyLogic';
 import { useAtlasStore } from './store/useAtlasStore';
 import { BrainViewport } from './components/viewport/BrainViewport';
 import { OrientationGizmo } from './components/viewport/OrientationGizmo';
@@ -15,6 +16,7 @@ export function App() {
   const hoveredId = useAtlasStore((s) => s.hoveredId);
   const loadingPacks = useAtlasStore((s) => s.loadingPacks);
   const studyOpen = useAtlasStore((s) => s.studyOpen);
+  const hideNames = useAtlasStore(isQuestionOpen);
   const hydrateFsrs = useAtlasStore((s) => s.hydrateFsrs);
   const hydrateUserData = useAtlasStore((s) => s.hydrateUserData);
   const cycleLayer = useAtlasStore((s) => s.cycleLayer);
@@ -84,7 +86,7 @@ export function App() {
             </div>
           )}
 
-          {hoveredStructure && (
+          {hoveredStructure && !hideNames && (
             <div className="hover-hud" role="status" aria-live="polite">
               <span
                 className="color-dot"
