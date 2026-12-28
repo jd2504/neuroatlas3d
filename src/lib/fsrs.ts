@@ -141,3 +141,24 @@ export async function saveFsrsCard(card: FsrsCardState): Promise<void> {
     // Graceful no-op in restricted storage environments
   }
 }
+
+export async function replaceAllFsrsCards(cards: FsrsCardState[]): Promise<void> {
+  if (typeof indexedDB === 'undefined') return;
+  const db = await getStudyDb();
+  const tx = db.transaction(STORE_CARDS, 'readwrite');
+  await tx.store.clear();
+  for (const card of cards) {
+    await tx.store.put(card);
+  }
+  await tx.done;
+}
+
+export async function bulkPutFsrsCards(cards: FsrsCardState[]): Promise<void> {
+  if (typeof indexedDB === 'undefined' || cards.length === 0) return;
+  const db = await getStudyDb();
+  const tx = db.transaction(STORE_CARDS, 'readwrite');
+  for (const card of cards) {
+    await tx.store.put(card);
+  }
+  await tx.done;
+}

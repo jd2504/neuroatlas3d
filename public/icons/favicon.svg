@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <defs>
+    <radialGradient id="studioGlow" cx="50%" cy="42%" r="62%">
+      <stop offset="0%" stop-color="#172436" stop-opacity="0.95" />
+      <stop offset="70%" stop-color="#0d131d" stop-opacity="0.65" />
+      <stop offset="100%" stop-color="#0a0e14" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="cortexGradL" x1="15%" y1="10%" x2="85%" y2="90%">
+      <stop offset="0%" stop-color="#2dd4bf" />
+      <stop offset="100%" stop-color="#0ea5e9" />
+    </linearGradient>
+    <linearGradient id="cortexGradR" x1="85%" y1="10%" x2="15%" y2="90%">
+      <stop offset="0%" stop-color="#38bdf8" />
+      <stop offset="100%" stop-color="#2dd4bf" />
+    </linearGradient>
+    
+  </defs>
+  
+    <g >
+      <rect width="512" height="512" rx="113" fill="#0a0e14" />
+      <rect width="512" height="512" rx="113" fill="url(#studioGlow)" />
+      <rect x="6.144" y="6.144" width="499.712" height="499.712" rx="107.88" fill="none" stroke="#1e293b" stroke-width="7.168" />
+    </g>
+  <g transform="translate(40.96, 40.96) scale(0.84000)" >
+    <!-- Subtle orbital calibration ring -->
+    <circle cx="256" cy="252" r="194" fill="none" stroke="#1e293b" stroke-width="6" stroke-dasharray="10 12" />
+
+    <!-- Left hemisphere cortical silhouette -->
+    <path
+      d="M244 96
+         C188 94, 134 132, 114 188
+         C98 232, 102 288, 124 334
+         C142 372, 182 396, 224 394
+         C236 393, 244 385, 244 372
+         Z"
+      fill="#10212e"
+      stroke="url(#cortexGradL)"
+      stroke-width="14"
+      stroke-linejoin="round"
+    />
+
+    <!-- Right hemisphere cortical silhouette -->
+    <path
+      d="M268 96
+         C324 94, 378 132, 398 188
+         C414 232, 410 288, 388 334
+         C370 372, 330 396, 288 394
+         C276 393, 268 385, 268 372
+         Z"
+      fill="#10212e"
+      stroke="url(#cortexGradR)"
+      stroke-width="14"
+      stroke-linejoin="round"
+    />
+
+    <!-- Left hemisphere sulcal folds -->
+    <path d="M150 176 C174 166, 202 174, 218 192" fill="none" stroke="#2dd4bf" stroke-width="11" stroke-linecap="round" />
+    <path d="M128 242 C158 228, 192 238, 214 258" fill="none" stroke="#38bdf8" stroke-width="11" stroke-linecap="round" />
+    <path d="M144 312 C172 296, 202 302, 222 324" fill="none" stroke="#2dd4bf" stroke-width="11" stroke-linecap="round" />
+    <path d="M178 132 C192 146, 206 154, 224 152" fill="none" stroke="#38bdf8" stroke-width="9" stroke-linecap="round" />
+
+    <!-- Right hemisphere sulcal folds -->
+    <path d="M362 176 C338 166, 310 174, 294 192" fill="none" stroke="#38bdf8" stroke-width="11" stroke-linecap="round" />
+    <path d="M384 242 C354 228, 320 238, 298 258" fill="none" stroke="#2dd4bf" stroke-width="11" stroke-linecap="round" />
+    <path d="M368 312 C340 296, 310 302, 290 324" fill="none" stroke="#38bdf8" stroke-width="11" stroke-linecap="round" />
+    <path d="M334 132 C320 146, 306 154, 288 152" fill="none" stroke="#2dd4bf" stroke-width="9" stroke-linecap="round" />
+
+    <!-- Deep diencephalon & brainstem accent -->
+    <path d="M256 382 L256 426" stroke="#38bdf8" stroke-width="14" stroke-linecap="round" />
+    <circle cx="256" cy="244" r="14" fill="#2dd4bf" />
+    <circle cx="256" cy="244" r="26" fill="none" stroke="#38bdf8" stroke-width="5" stroke-opacity="0.7" />
+  </g>
+</svg>

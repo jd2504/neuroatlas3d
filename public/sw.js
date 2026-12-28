@@ -1,5 +1,13 @@
-const CACHE_NAME = 'neuroatlas-3d-v1';
-const CORE_ASSETS = ['/', '/index.html', '/models/manifest.json'];
+const CACHE_NAME = 'neuroatlas-3d-v2';
+const CORE_ASSETS = [
+  '/',
+  '/index.html',
+  '/manifest.webmanifest',
+  '/models/manifest.json',
+  '/icons/favicon.svg',
+  '/icons/icon-192.png',
+  '/icons/icon-512.png',
+];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -23,8 +31,29 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
-  // Cache-first for compressed 3D GLB packs & immutable assets
-  if (url.pathname.startsWith('/models/') || url.pathname.startsWith('/assets/')) {
+  // Offline navigation fallback for SPA shell
+  if (req.mode === 'navigate') {
+    event.respondWith(
+      fetch(req)
+        .then((res) => {
+          if (res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
+          }
+          return res;
+        })
+        .catch(() => caches.match('/index.html').then((cached) => cached || caches.match('/'))),
+    );
+    return;
+  }
+
+  // Cache-first for compressed 3D GLB packs, immutable bundles, icons & manifest
+  if (
+    url.pathname.startsWith('/models/') ||
+    url.pathname.startsWith('/assets/') ||
+    url.pathname.startsWith('/icons/') ||
+    url.pathname === '/manifest.webmanifest'
+  ) {
     event.respondWith(
       caches.match(req).then(
         (cached) =>

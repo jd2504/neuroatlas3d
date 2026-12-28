@@ -7,6 +7,15 @@ import {
   putSavedView,
   putStructureNote,
 } from '../lib/bookmarksDb';
+import { getBillingAdapter } from '../lib/billing';
+import type {
+  BillingMode,
+  BillingProduct,
+  EntitlementSnapshot,
+  EntitlementSource,
+  PortalResult,
+  PurchaseResult,
+} from '../lib/billing';
 import { hasFeatureAccess } from '../lib/entitlements';
 import { createInitialCard, loadAllFsrsCards, saveFsrsCard, scheduleFsrsCard } from '../lib/fsrs';
 import type {
@@ -67,12 +76,26 @@ export interface AtlasStoreState {
   setPackLoading: (packId: PackId, loading: boolean) => void;
   markPackLoaded: (packId: PackId) => void;
 
-  // Freemium Entitlements
+  // Freemium Entitlements & Production Billing
   tier: SubscriptionTier;
   proGateFeature: FeatureKey | null;
+  billingMode: BillingMode;
+  billingProviderLabel: string;
+  billingSource: EntitlementSource;
+  canToggleDemoTier: boolean;
+  billingFallbackReason: string | null;
+  billingLoading: boolean;
+  billingError: string | null;
+  billingOfferings: BillingProduct[];
+  entitlementsSnapshot: EntitlementSnapshot | null;
   setTier: (tier: SubscriptionTier) => void;
   closeProGate: () => void;
+  openProUpgradeModal: (feature?: FeatureKey) => void;
   requireFeature: (feature: FeatureKey) => boolean;
+  hydrateBilling: () => Promise<EntitlementSnapshot>;
+  purchaseProduct: (productId: string) => Promise<PurchaseResult>;
+  restorePurchases: () => Promise<EntitlementSnapshot>;
+  openBillingPortal: () => Promise<PortalResult>;
 
   // Layer, System, Opacity & Hemisphere Visibility
   layers: Record<PrimaryLayerId, LayerVisibilityMode>;
@@ -131,6 +154,24 @@ export interface AtlasStoreState {
   removeSavedView: (id: string) => Promise<void>;
   toggleBookmark: (structureId: string) => Promise<void>;
   updateStructureNote: (structureId: string, note: string) => Promise<void>;
+
+  // Phase 3: Onboarding Tutorial & Offline JSON Backup/Restore
+  tutorialOpen: boolean;
+  backupOpen: boolean;
+  openTutorial: () => void;
+  closeTutorial: () => void;
+  openBackupModal: () => void;
+  closeBackupModal: () => void;
+  applyRestoredData: (summary: {
+    fsrsCards: Record<string, FsrsCardState>;
+    savedViews: SavedCameraView[];
+    structureNotes: Record<string, StructureNote>;
+    appliedPreferences: {
+      shadingMode?: ShadingMode;
+      ghostOpacity?: number;
+      tutorialCompleted?: boolean;
+    };
+  }) => void;
 
   // Study Suite & On-Device FSRS
   studyOpen: boolean;
@@ -219,9 +260,24 @@ export const useAtlasStore = create<AtlasStoreState>((set, get) => ({
 
   tier: 'pro',
   proGateFeature: null,
+  billingMode: 'local',
+  billingProviderLabel: 'Local Preview Mode',
+  billingSource: 'local_demo',
+  canToggleDemoTier: true,
+  billingFallbackReason: null,
+  billingLoading: false,
+  billingError: null,
+  billingOfferings: [],
+  entitlementsSnapshot: null,
   setTier: (tier) => {
+    const state = get();
+    if (tier === 'pro' && !state.canToggleDemoTier) {
+      set({ proGateFeature: 'study_suite' });
+      return;
+    }
+    const adapter = getBillingAdapter();
     if (tier === 'free') {
-      set({
+      set((s) => ({
         tier: 'free',
         layers: { cortical: 'solid', midbrain: 'hidden', deep: 'hidden' },
         systems: {
@@ -236,9 +292,9 @@ export const useAtlasStore = create<AtlasStoreState>((set, get) => ({
           vasculature: false,
         },
         sliceAxis: 'none',
-        shadingMode: 'atlas',
+        shadingMode: s.shadingMode === 'tissue' ? 'atlas' : s.shadingMode,
         studyOpen: false,
-      });
+      }));
     } else {
       set({
         tier: 'pro',
@@ -257,14 +313,157 @@ export const useAtlasStore = create<AtlasStoreState>((set, get) => ({
         },
       });
     }
+    if (state.canToggleDemoTier && adapter.setDemoTier) {
+      void adapter.setDemoTier(tier).then((snap) => {
+        set({ entitlementsSnapshot: snap, billingSource: snap.source });
+      });
+    }
   },
-  closeProGate: () => set({ proGateFeature: null }),
+  closeProGate: () => set({ proGateFeature: null, billingError: null }),
+  openProUpgradeModal: (feature = 'study_suite') =>
+    set({ proGateFeature: feature, billingError: null }),
   requireFeature: (feature) => {
     const allowed = hasFeatureAccess(get().tier, feature);
     if (!allowed) {
       set({ proGateFeature: feature });
     }
     return allowed;
+  },
+  hydrateBilling: async () => {
+    const adapter = getBillingAdapter();
+    set({
+      billingLoading: true,
+      billingError: null,
+      billingMode: adapter.mode,
+      billingProviderLabel: adapter.providerLabel,
+      canToggleDemoTier: adapter.canToggleDemoTier,
+      billingFallbackReason: adapter.fallbackReason ?? null,
+    });
+    const [snapshot, offerings] = await Promise.all([
+      adapter.initialize(),
+      adapter.getOfferings(),
+    ]);
+    set((s) => ({
+      billingLoading: false,
+      billingMode: adapter.mode,
+      billingProviderLabel: adapter.providerLabel,
+      billingSource: snapshot.source,
+      canToggleDemoTier: adapter.canToggleDemoTier,
+      billingFallbackReason: adapter.fallbackReason ?? null,
+      billingOfferings: offerings,
+      entitlementsSnapshot: snapshot,
+      tier: snapshot.tier,
+      proGateFeature: snapshot.tier === 'pro' ? null : s.proGateFeature,
+      ...(snapshot.tier === 'free'
+        ? {
+            layers: { cortical: 'solid', midbrain: 'hidden', deep: 'hidden' },
+            systems: {
+              cortex_lobe: true,
+              brainstem_cerebellum: false,
+              cranial_nerves: false,
+              diencephalon: false,
+              basal_ganglia: false,
+              limbic: false,
+              ventricles: false,
+              white_matter: false,
+              vasculature: false,
+            },
+            sliceAxis: 'none' as const,
+            shadingMode: s.shadingMode === 'tissue' ? ('atlas' as const) : s.shadingMode,
+            studyOpen: false,
+          }
+        : {}),
+    }));
+    return snapshot;
+  },
+  purchaseProduct: async (productId) => {
+    const adapter = getBillingAdapter();
+    set({ billingLoading: true, billingError: null });
+    const result = await adapter.purchase(productId);
+    if (result.status === 'purchased' && result.entitlements) {
+      const snap = result.entitlements;
+      set({
+        billingLoading: false,
+        billingError: null,
+        entitlementsSnapshot: snap,
+        billingSource: snap.source,
+        tier: snap.tier,
+        proGateFeature: snap.tier === 'pro' ? null : get().proGateFeature,
+        ...(snap.tier === 'pro'
+          ? {
+              layers: { cortical: 'solid', midbrain: 'solid', deep: 'solid' },
+              systems: {
+                cortex_lobe: true,
+                brainstem_cerebellum: true,
+                cranial_nerves: true,
+                diencephalon: true,
+                basal_ganglia: true,
+                limbic: true,
+                ventricles: true,
+                white_matter: false,
+                vasculature: false,
+              },
+            }
+          : {}),
+      });
+    } else if (result.status === 'error') {
+      set({
+        billingLoading: false,
+        billingError: result.errorMessage || 'Purchase could not be completed.',
+      });
+    } else {
+      set({ billingLoading: false });
+    }
+    return result;
+  },
+  restorePurchases: async () => {
+    const adapter = getBillingAdapter();
+    set({ billingLoading: true, billingError: null });
+    try {
+      const snap = await adapter.restorePurchases();
+      set((s) => ({
+        billingLoading: false,
+        entitlementsSnapshot: snap,
+        billingSource: snap.source,
+        tier: snap.tier,
+        proGateFeature: snap.tier === 'pro' ? null : s.proGateFeature,
+        ...(snap.tier === 'pro'
+          ? {
+              layers: { cortical: 'solid', midbrain: 'solid', deep: 'solid' },
+              systems: {
+                cortex_lobe: true,
+                brainstem_cerebellum: true,
+                cranial_nerves: true,
+                diencephalon: true,
+                basal_ganglia: true,
+                limbic: true,
+                ventricles: true,
+                white_matter: false,
+                vasculature: false,
+              },
+            }
+          : {}),
+      }));
+      return snap;
+    } catch (err) {
+      const fallback = await adapter.getEntitlements();
+      set({
+        billingLoading: false,
+        billingError:
+          err instanceof Error ? err.message : 'Unable to restore purchases right now.',
+      });
+      return fallback;
+    }
+  },
+  openBillingPortal: async () => {
+    const adapter = getBillingAdapter();
+    set({ billingLoading: true, billingError: null });
+    const res = await adapter.openManagementPortal();
+    set({
+      billingLoading: false,
+      billingError: res.opened ? null : (res.errorMessage ?? null),
+    });
+    return res;
   },
 
   layers: {
@@ -397,6 +596,11 @@ export const useAtlasStore = create<AtlasStoreState>((set, get) => ({
 
   toggleShadingMode: () => {
     const state = get();
+    if (state.tier === 'free') {
+      // Accessibility palette (Okabe-Ito colorblind) is always available on Free tier
+      set({ shadingMode: state.shadingMode === 'colorblind' ? 'atlas' : 'colorblind' });
+      return;
+    }
     const next = NEXT_SHADING_MODE[state.shadingMode];
     if (next === 'tissue' && !state.requireFeature('tissue_mode')) return;
     set({ shadingMode: next });
@@ -563,6 +767,11 @@ export const useAtlasStore = create<AtlasStoreState>((set, get) => ({
     if (view.sliceAxis !== 'none' && !state.requireFeature('slicing_planes')) return;
     if (view.layers.midbrain !== 'hidden' && !state.requireFeature('layer_midbrain')) return;
     if (view.layers.deep !== 'hidden' && !state.requireFeature('layer_deep')) return;
+    if (view.shadingMode === 'tissue' && !state.requireFeature('tissue_mode')) return;
+    const usesProSystem = Object.entries(view.systems).some(
+      ([sys, enabled]) => sys !== 'cortex_lobe' && enabled,
+    );
+    if (usesProSystem && !state.requireFeature('systems_overlays')) return;
 
     const snapshot = state.restoreSnapshot ?? captureSnapshot(state);
     set({
@@ -617,6 +826,31 @@ export const useAtlasStore = create<AtlasStoreState>((set, get) => ({
     }));
     await putStructureNote(updated);
   },
+
+  // Phase 3: Onboarding Tutorial & Offline JSON Backup/Restore
+  tutorialOpen: false,
+  backupOpen: false,
+  openTutorial: () => set({ tutorialOpen: true, backupOpen: false }),
+  closeTutorial: () => set({ tutorialOpen: false }),
+  openBackupModal: () => set({ backupOpen: true, tutorialOpen: false }),
+  closeBackupModal: () => set({ backupOpen: false }),
+  applyRestoredData: (summary) =>
+    set((s) => {
+      const nextShading =
+        summary.appliedPreferences.shadingMode === 'tissue' && s.tier === 'free'
+          ? 'atlas'
+          : (summary.appliedPreferences.shadingMode ?? s.shadingMode);
+      return {
+        fsrsCards: summary.fsrsCards,
+        savedViews: summary.savedViews,
+        structureNotes: summary.structureNotes,
+        shadingMode: nextShading,
+        ghostOpacity:
+          summary.appliedPreferences.ghostOpacity !== undefined
+            ? Math.min(0.65, Math.max(0.06, summary.appliedPreferences.ghostOpacity))
+            : s.ghostOpacity,
+      };
+    }),
 
   // Study Suite
   studyOpen: false,
