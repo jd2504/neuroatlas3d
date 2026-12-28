@@ -16,6 +16,7 @@ export function App() {
   const loadingPacks = useAtlasStore((s) => s.loadingPacks);
   const studyOpen = useAtlasStore((s) => s.studyOpen);
   const hydrateFsrs = useAtlasStore((s) => s.hydrateFsrs);
+  const hydrateUserData = useAtlasStore((s) => s.hydrateUserData);
   const cycleLayer = useAtlasStore((s) => s.cycleLayer);
   const toggleShadingMode = useAtlasStore((s) => s.toggleShadingMode);
   const resetView = useAtlasStore((s) => s.resetView);
@@ -24,7 +25,8 @@ export function App() {
 
   useEffect(() => {
     void hydrateFsrs();
-  }, [hydrateFsrs]);
+    void hydrateUserData();
+  }, [hydrateFsrs, hydrateUserData]);
 
   // Desktop keyboard shortcuts (ignored when typing in inputs)
   useEffect(() => {

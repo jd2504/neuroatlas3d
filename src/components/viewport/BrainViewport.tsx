@@ -43,6 +43,25 @@ function CameraRig() {
     invalidate();
   }, [cameraRequest, invalidate]);
 
+  const setLiveCamera = useAtlasStore((s) => s.setLiveCamera);
+
+  const syncCameraToStore = () => {
+    const controls = controlsRef.current;
+    if (!controls) return;
+    setLiveCamera({
+      position: [
+        Number(camera.position.x.toFixed(3)),
+        Number(camera.position.y.toFixed(3)),
+        Number(camera.position.z.toFixed(3)),
+      ],
+      target: [
+        Number(controls.target.x.toFixed(3)),
+        Number(controls.target.y.toFixed(3)),
+        Number(controls.target.z.toFixed(3)),
+      ],
+    });
+  };
+
   useFrame((_, delta) => {
     const controls = controlsRef.current;
     if (!controls) return;
@@ -60,6 +79,7 @@ function CameraRig() {
         controls.target.copy(animRef.current.goalTarget);
         controls.update();
         animRef.current.active = false;
+        syncCameraToStore();
       } else {
         invalidate();
       }
@@ -80,6 +100,9 @@ function CameraRig() {
       target={DEFAULT_CAMERA.target}
       onStart={() => {
         animRef.current.active = false;
+      }}
+      onEnd={() => {
+        syncCameraToStore();
       }}
       onChange={() => {
         invalidate();

@@ -1,10 +1,18 @@
 import { create } from 'zustand';
 import { ATLAS_STRUCTURES, STRUCTURE_BY_ID } from '../data/atlasCatalog';
+import {
+  deleteSavedView,
+  loadSavedViews,
+  loadStructureNotes,
+  putSavedView,
+  putStructureNote,
+} from '../lib/bookmarksDb';
 import { hasFeatureAccess } from '../lib/entitlements';
 import { createInitialCard, loadAllFsrsCards, saveFsrsCard, scheduleFsrsCard } from '../lib/fsrs';
 import type {
   AnatomicalSystemId,
   AtlasManifest,
+  CameraFocusPreset,
   FeatureKey,
   FsrsCardState,
   FsrsRating,
@@ -12,16 +20,18 @@ import type {
   PackId,
   PinInputMode,
   PrimaryLayerId,
+  SavedCameraView,
   ShadingMode,
   SliceAxis,
+  StructureNote,
   StudyMode,
   SubscriptionTier,
   ViewSnapshot,
 } from '../types/anatomy';
 
-export const DEFAULT_CAMERA = {
-  position: [-2.15, 0.72, 2.35] as [number, number, number],
-  target: [0, -0.08, 0] as [number, number, number],
+export const DEFAULT_CAMERA: CameraFocusPreset = {
+  position: [-2.15, 0.72, 2.35],
+  target: [0, -0.08, 0],
 };
 
 export const ORIENTATION_PRESETS: Record<
@@ -42,6 +52,12 @@ const NEXT_LAYER_MODE: Record<LayerVisibilityMode, LayerVisibilityMode> = {
   hidden: 'solid',
 };
 
+const NEXT_SHADING_MODE: Record<ShadingMode, ShadingMode> = {
+  atlas: 'tissue',
+  tissue: 'colorblind',
+  colorblind: 'atlas',
+};
+
 export interface AtlasStoreState {
   // Manifest & lazy pack telemetry
   manifest: AtlasManifest | null;
@@ -51,23 +67,25 @@ export interface AtlasStoreState {
   setPackLoading: (packId: PackId, loading: boolean) => void;
   markPackLoaded: (packId: PackId) => void;
 
-  // Freemium Entitlements (Pro enabled by default in Phase 0 spike; toggleable to test Free tier)
+  // Freemium Entitlements
   tier: SubscriptionTier;
   proGateFeature: FeatureKey | null;
   setTier: (tier: SubscriptionTier) => void;
   closeProGate: () => void;
   requireFeature: (feature: FeatureKey) => boolean;
 
-  // Layer, System & Hemisphere Visibility
+  // Layer, System, Opacity & Hemisphere Visibility
   layers: Record<PrimaryLayerId, LayerVisibilityMode>;
   systems: Record<AnatomicalSystemId, boolean>;
   hemispheres: { left: boolean; right: boolean };
+  ghostOpacity: number;
   isolatedId: string | null;
   hiddenStructureIds: string[];
   restoreSnapshot: ViewSnapshot | null;
 
   cycleLayer: (layer: PrimaryLayerId) => void;
   setLayerMode: (layer: PrimaryLayerId, mode: LayerVisibilityMode) => void;
+  setGhostOpacity: (opacity: number) => void;
   toggleSystem: (system: AnatomicalSystemId) => void;
   toggleHemisphere: (hemi: 'left' | 'right') => void;
   isolateStructure: (id: string) => void;
@@ -90,11 +108,13 @@ export interface AtlasStoreState {
   // Selection & Camera Focus
   selectedId: string | null;
   hoveredId: string | null;
+  liveCamera: CameraFocusPreset;
   cameraRequest: {
     position: [number, number, number];
     target: [number, number, number];
     nonce: number;
   } | null;
+  setLiveCamera: (cam: CameraFocusPreset) => void;
   selectStructure: (id: string | null, opts?: { focus?: boolean }) => void;
   setHoveredId: (id: string | null) => void;
   focusStructure: (id: string) => void;
@@ -102,15 +122,28 @@ export interface AtlasStoreState {
   snapOrientation: (dir: keyof typeof ORIENTATION_PRESETS) => void;
   resetView: () => void;
 
+  // Phase 2: Saved Camera Views, Bookmarks & Personal Notes (IndexedDB)
+  savedViews: SavedCameraView[];
+  structureNotes: Record<string, StructureNote>;
+  hydrateUserData: () => Promise<void>;
+  saveCurrentView: (name: string, description?: string) => Promise<SavedCameraView>;
+  applySavedView: (view: SavedCameraView) => void;
+  removeSavedView: (id: string) => Promise<void>;
+  toggleBookmark: (structureId: string) => Promise<void>;
+  updateStructureNote: (structureId: string, note: string) => Promise<void>;
+
   // Study Suite & On-Device FSRS
   studyOpen: boolean;
   studyMode: StudyMode;
   studyFilterLayer: PrimaryLayerId | 'all';
+  studyDueOnly: boolean;
   studyTissueExam: boolean;
   studyPinInputMode: PinInputMode;
   studyTargetId: string | null;
   studyFeedback: { correct: boolean; message: string; tappedId?: string } | null;
   studyFlashcardFlipped: boolean;
+  studyHintShown: boolean;
+  studySessionStats: { attempted: number; correct: number };
   fsrsCards: Record<string, FsrsCardState>;
 
   hydrateFsrs: () => Promise<void>;
@@ -118,12 +151,15 @@ export interface AtlasStoreState {
   closeStudy: () => void;
   setStudyMode: (mode: StudyMode) => void;
   setStudyFilterLayer: (layer: PrimaryLayerId | 'all') => void;
+  setStudyDueOnly: (dueOnly: boolean) => void;
   setStudyTissueExam: (enabled: boolean) => void;
   setStudyPinInputMode: (mode: PinInputMode) => void;
+  revealStudyHint: () => void;
   flipFlashcard: () => void;
   nextStudyCard: () => void;
   submitModelTapForStudy: (structureId: string) => void;
   setStudyFeedback: (feedback: { correct: boolean; message: string; tappedId?: string } | null) => void;
+  recordStudyAttempt: (correct: boolean) => void;
   rateCurrentStudyCard: (rating: FsrsRating) => Promise<void>;
 }
 
@@ -140,19 +176,23 @@ function captureSnapshot(state: AtlasStoreState): ViewSnapshot {
 function pickNextStudyStructure(
   mode: StudyMode,
   layerFilter: PrimaryLayerId | 'all',
+  dueOnly: boolean,
   cards: Record<string, FsrsCardState>,
   excludeId?: string | null,
 ): string {
+  const now = Date.now();
   const candidates = ATLAS_STRUCTURES.filter((s) => {
     if (layerFilter !== 'all' && s.layer !== layerFilter) return false;
     if (mode === 'clinical_vignette' && !s.vignettePrompt) return false;
+    if (dueOnly) {
+      const c = cards[s.id];
+      if (c && c.dueAt > now) return false;
+    }
     return true;
   });
   const pool = candidates.length > 0 ? candidates : ATLAS_STRUCTURES;
   const filtered = pool.length > 1 && excludeId ? pool.filter((s) => s.id !== excludeId) : pool;
 
-  const now = Date.now();
-  // Prioritize due FSRS cards first, then unseen cards
   filtered.sort((a, b) => {
     const ca = cards[a.id];
     const cb = cards[b.id];
@@ -244,6 +284,7 @@ export const useAtlasStore = create<AtlasStoreState>((set, get) => ({
     vasculature: false,
   },
   hemispheres: { left: true, right: true },
+  ghostOpacity: 0.25,
   isolatedId: null,
   hiddenStructureIds: [],
   restoreSnapshot: null,
@@ -268,13 +309,14 @@ export const useAtlasStore = create<AtlasStoreState>((set, get) => ({
     }));
   },
 
+  setGhostOpacity: (opacity) => set({ ghostOpacity: Math.min(0.65, Math.max(0.06, opacity)) }),
+
   toggleSystem: (system) => {
     const state = get();
     if (system !== 'cortex_lobe' && !state.requireFeature('systems_overlays')) return;
     set((s) => {
       const nextVal = !s.systems[system];
       const nextLayers = { ...s.layers };
-      // If enabling a deep/midbrain overlay whose primary layer is hidden, reveal it cleanly
       if (nextVal) {
         if (
           (system === 'white_matter' ||
@@ -302,11 +344,7 @@ export const useAtlasStore = create<AtlasStoreState>((set, get) => ({
   },
 
   toggleHemisphere: (hemi) =>
-    set((s) => {
-      const next = { ...s.hemispheres, [hemi]: !s.hemispheres[hemi] };
-      // Keep at least one hemisphere enabled or allow full midline view
-      return { hemispheres: next };
-    }),
+    set((s) => ({ hemispheres: { ...s.hemispheres, [hemi]: !s.hemispheres[hemi] } })),
 
   isolateStructure: (id) => {
     const state = get();
@@ -359,8 +397,9 @@ export const useAtlasStore = create<AtlasStoreState>((set, get) => ({
 
   toggleShadingMode: () => {
     const state = get();
-    if (state.shadingMode === 'atlas' && !state.requireFeature('tissue_mode')) return;
-    set((s) => ({ shadingMode: s.shadingMode === 'atlas' ? 'tissue' : 'atlas' }));
+    const next = NEXT_SHADING_MODE[state.shadingMode];
+    if (next === 'tissue' && !state.requireFeature('tissue_mode')) return;
+    set({ shadingMode: next });
   },
 
   setShadingMode: (mode) => {
@@ -378,7 +417,10 @@ export const useAtlasStore = create<AtlasStoreState>((set, get) => ({
 
   selectedId: null,
   hoveredId: null,
+  liveCamera: DEFAULT_CAMERA,
   cameraRequest: null,
+
+  setLiveCamera: (cam) => set({ liveCamera: cam }),
 
   selectStructure: (id, opts) => {
     const state = get();
@@ -425,7 +467,6 @@ export const useAtlasStore = create<AtlasStoreState>((set, get) => ({
     const nextSystems = { ...state.systems, [target.system]: true };
     const nextHemis = { ...state.hemispheres };
 
-    // Auto-ghost blocking outer cortical layer when revealing midbrain or deep anatomy
     if (target.layer === 'midbrain' || target.layer === 'deep') {
       if (nextLayers.cortical === 'solid') {
         nextLayers.cortical = 'ghost';
@@ -485,15 +526,110 @@ export const useAtlasStore = create<AtlasStoreState>((set, get) => ({
       },
     }),
 
+  // Phase 2: Saved Views, Bookmarks & Personal Notes
+  savedViews: [],
+  structureNotes: {},
+
+  hydrateUserData: async () => {
+    const [views, notes] = await Promise.all([loadSavedViews(), loadStructureNotes()]);
+    set({ savedViews: views, structureNotes: notes });
+  },
+
+  saveCurrentView: async (name, description = '') => {
+    const s = get();
+    const view: SavedCameraView = {
+      id: `user_view_${Date.now()}`,
+      name: name.trim() || 'Custom 3D View',
+      description: description.trim() || `Saved ${s.sliceAxis !== 'none' ? `${s.sliceAxis} slice` : '3D'} study view`,
+      isBuiltIn: false,
+      createdAt: Date.now(),
+      camera: s.liveCamera,
+      layers: { ...s.layers },
+      systems: { ...s.systems },
+      hemispheres: { ...s.hemispheres },
+      shadingMode: s.shadingMode,
+      sliceAxis: s.sliceAxis,
+      sliceOffset: s.sliceOffset,
+      sliceFlip: s.sliceFlip,
+      selectedId: s.selectedId,
+    };
+    set((curr) => ({ savedViews: [view, ...curr.savedViews] }));
+    await putSavedView(view);
+    return view;
+  },
+
+  applySavedView: (view) => {
+    const state = get();
+    if (view.sliceAxis !== 'none' && !state.requireFeature('slicing_planes')) return;
+    if (view.layers.midbrain !== 'hidden' && !state.requireFeature('layer_midbrain')) return;
+    if (view.layers.deep !== 'hidden' && !state.requireFeature('layer_deep')) return;
+
+    const snapshot = state.restoreSnapshot ?? captureSnapshot(state);
+    set({
+      layers: { ...view.layers },
+      systems: { ...view.systems },
+      hemispheres: { ...view.hemispheres },
+      shadingMode: view.shadingMode ?? state.shadingMode,
+      sliceAxis: view.sliceAxis,
+      sliceOffset: view.sliceOffset,
+      sliceFlip: view.sliceFlip,
+      isolatedId: null,
+      hiddenStructureIds: [],
+      selectedId: view.selectedId,
+      restoreSnapshot: snapshot,
+      cameraRequest: {
+        position: view.camera.position,
+        target: view.camera.target,
+        nonce: Date.now() + Math.random(),
+      },
+    });
+  },
+
+  removeSavedView: async (id) => {
+    set((s) => ({ savedViews: s.savedViews.filter((v) => v.id !== id) }));
+    await deleteSavedView(id);
+  },
+
+  toggleBookmark: async (structureId) => {
+    const existing = get().structureNotes[structureId];
+    const updated: StructureNote = {
+      structureId,
+      bookmarked: !(existing?.bookmarked ?? false),
+      note: existing?.note ?? '',
+      updatedAt: Date.now(),
+    };
+    set((s) => ({
+      structureNotes: { ...s.structureNotes, [structureId]: updated },
+    }));
+    await putStructureNote(updated);
+  },
+
+  updateStructureNote: async (structureId, note) => {
+    const existing = get().structureNotes[structureId];
+    const updated: StructureNote = {
+      structureId,
+      bookmarked: existing?.bookmarked ?? true,
+      note,
+      updatedAt: Date.now(),
+    };
+    set((s) => ({
+      structureNotes: { ...s.structureNotes, [structureId]: updated },
+    }));
+    await putStructureNote(updated);
+  },
+
   // Study Suite
   studyOpen: false,
   studyMode: 'pin_identify',
   studyFilterLayer: 'all',
+  studyDueOnly: false,
   studyTissueExam: false,
   studyPinInputMode: 'multiple_choice',
   studyTargetId: null,
   studyFeedback: null,
   studyFlashcardFlipped: false,
+  studyHintShown: false,
+  studySessionStats: { attempted: 0, correct: 0 },
   fsrsCards: {},
 
   hydrateFsrs: async () => {
@@ -507,7 +643,7 @@ export const useAtlasStore = create<AtlasStoreState>((set, get) => ({
     const activeMode = mode ?? state.studyMode;
     const targetId =
       initialStructureId ??
-      pickNextStudyStructure(activeMode, state.studyFilterLayer, state.fsrsCards);
+      pickNextStudyStructure(activeMode, state.studyFilterLayer, state.studyDueOnly, state.fsrsCards);
     const snapshot = state.restoreSnapshot ?? captureSnapshot(state);
 
     set({
@@ -516,11 +652,11 @@ export const useAtlasStore = create<AtlasStoreState>((set, get) => ({
       studyTargetId: targetId,
       studyFeedback: null,
       studyFlashcardFlipped: false,
+      studyHintShown: false,
       selectedId: null,
       restoreSnapshot: snapshot,
     });
 
-    // For Pin & Identify and Flashcards, auto-reveal and focus the pinned target in 3D
     if (activeMode === 'pin_identify' || activeMode === 'flashcards') {
       const target = STRUCTURE_BY_ID[targetId];
       if (target) {
@@ -549,18 +685,20 @@ export const useAtlasStore = create<AtlasStoreState>((set, get) => ({
       studyTargetId: null,
       studyFeedback: null,
       studyFlashcardFlipped: false,
+      studyHintShown: false,
       shadingMode: state.studyTissueExam ? 'atlas' : state.shadingMode,
     });
   },
 
   setStudyMode: (mode) => {
     const state = get();
-    const targetId = pickNextStudyStructure(mode, state.studyFilterLayer, state.fsrsCards);
+    const targetId = pickNextStudyStructure(mode, state.studyFilterLayer, state.studyDueOnly, state.fsrsCards);
     set({
       studyMode: mode,
       studyTargetId: targetId,
       studyFeedback: null,
       studyFlashcardFlipped: false,
+      studyHintShown: false,
     });
     if (mode === 'pin_identify' || mode === 'flashcards') {
       const target = STRUCTURE_BY_ID[targetId];
@@ -585,16 +723,29 @@ export const useAtlasStore = create<AtlasStoreState>((set, get) => ({
 
   setStudyFilterLayer: (layer) => {
     const state = get();
-    const targetId = pickNextStudyStructure(state.studyMode, layer, state.fsrsCards);
+    const targetId = pickNextStudyStructure(state.studyMode, layer, state.studyDueOnly, state.fsrsCards);
     set({
       studyFilterLayer: layer,
       studyTargetId: targetId,
       studyFeedback: null,
       studyFlashcardFlipped: false,
+      studyHintShown: false,
     });
     if (state.studyMode === 'pin_identify' || state.studyMode === 'flashcards') {
       get().focusStructure(targetId);
     }
+  },
+
+  setStudyDueOnly: (dueOnly) => {
+    const state = get();
+    const targetId = pickNextStudyStructure(state.studyMode, state.studyFilterLayer, dueOnly, state.fsrsCards);
+    set({
+      studyDueOnly: dueOnly,
+      studyTargetId: targetId,
+      studyFeedback: null,
+      studyFlashcardFlipped: false,
+      studyHintShown: false,
+    });
   },
 
   setStudyTissueExam: (enabled) =>
@@ -605,6 +756,8 @@ export const useAtlasStore = create<AtlasStoreState>((set, get) => ({
 
   setStudyPinInputMode: (mode) => set({ studyPinInputMode: mode }),
 
+  revealStudyHint: () => set({ studyHintShown: true }),
+
   flipFlashcard: () => set((s) => ({ studyFlashcardFlipped: !s.studyFlashcardFlipped })),
 
   nextStudyCard: () => {
@@ -612,6 +765,7 @@ export const useAtlasStore = create<AtlasStoreState>((set, get) => ({
     const nextId = pickNextStudyStructure(
       state.studyMode,
       state.studyFilterLayer,
+      state.studyDueOnly,
       state.fsrsCards,
       state.studyTargetId,
     );
@@ -619,6 +773,7 @@ export const useAtlasStore = create<AtlasStoreState>((set, get) => ({
       studyTargetId: nextId,
       studyFeedback: null,
       studyFlashcardFlipped: false,
+      studyHintShown: false,
     });
     if (state.studyMode === 'pin_identify' || state.studyMode === 'flashcards') {
       const target = STRUCTURE_BY_ID[nextId];
@@ -649,6 +804,7 @@ export const useAtlasStore = create<AtlasStoreState>((set, get) => ({
     if (!target || !tapped) return;
 
     const isCorrect = tappedId === state.studyTargetId;
+    state.recordStudyAttempt(isCorrect);
     set({
       studyFeedback: {
         correct: isCorrect,
@@ -664,6 +820,14 @@ export const useAtlasStore = create<AtlasStoreState>((set, get) => ({
   },
 
   setStudyFeedback: (feedback) => set({ studyFeedback: feedback }),
+
+  recordStudyAttempt: (correct) =>
+    set((s) => ({
+      studySessionStats: {
+        attempted: s.studySessionStats.attempted + 1,
+        correct: s.studySessionStats.correct + (correct ? 1 : 0),
+      },
+    })),
 
   rateCurrentStudyCard: async (rating) => {
     const state = get();

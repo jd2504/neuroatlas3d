@@ -6,9 +6,13 @@ import {
   STRUCTURE_BY_ID,
   searchAtlasStructures,
 } from '../../data/atlasCatalog';
+import { CURATED_VIEWS } from '../../data/curatedViews';
+import { NEURAL_PATHWAYS, getPathwaysForStructure } from '../../data/pathways';
+import { resolveStructureColor } from '../colorPalettes';
 import { hasFeatureAccess } from '../entitlements';
 import { createInitialCard, scheduleFsrsCard } from '../fsrs';
 import { evaluateAnatomyAnswer, generateSmartDistractors } from '../fuzzyMatch';
+import { findStructuresNearSlice, formatMniSliceCoordinate } from '../sliceUtils';
 import type { AtlasManifest } from '../../types/anatomy';
 
 describe('Phase 1 Clinical Atlas & Modular GLB Manifest Integrity', () => {
@@ -125,5 +129,43 @@ describe('Freemium Entitlement Gate', () => {
     expect(hasFeatureAccess('pro', 'layer_deep')).toBe(true);
     expect(hasFeatureAccess('pro', 'slicing_planes')).toBe(true);
     expect(hasFeatureAccess('pro', 'study_suite')).toBe(true);
+  });
+});
+
+describe('Phase 2: Curated Views, Neural Pathways, MNI Slicing & Color-Safe Palette', () => {
+  it('validates all curated 3D views and interactive neural pathway node IDs exist in catalog', () => {
+    expect(CURATED_VIEWS.length).toBeGreaterThanOrEqual(5);
+    for (const view of CURATED_VIEWS) {
+      if (view.selectedId) {
+        expect(STRUCTURE_BY_ID[view.selectedId]).toBeDefined();
+      }
+    }
+
+    expect(NEURAL_PATHWAYS.length).toBeGreaterThanOrEqual(7);
+    for (const circuit of NEURAL_PATHWAYS) {
+      expect(circuit.nodes.length).toBeGreaterThanOrEqual(3);
+      for (const nodeId of circuit.nodes) {
+        expect(STRUCTURE_BY_ID[nodeId]).toBeDefined();
+      }
+    }
+    expect(getPathwaysForStructure('L_deep_hippocampus').some((p) => p.id === 'papez_left')).toBe(
+      true,
+    );
+  });
+
+  it('formats authentic MNI152 slice coordinates and locates structures near the active slice plane', () => {
+    expect(formatMniSliceCoordinate('axial', -0.17)).toBe('Z = -7 mm (MNI)');
+    expect(formatMniSliceCoordinate('coronal', 0.18)).toBe('Y = +0 mm (MNI)');
+    expect(formatMniSliceCoordinate('sagittal', -0.2)).toBe('X = -20 mm (MNI)');
+
+    const nearMidbrain = findStructuresNearSlice('axial', -0.17, ATLAS_STRUCTURES, 0.1, 10);
+    expect(nearMidbrain.length).toBeGreaterThan(0);
+  });
+
+  it('resolves Atlas, Realistic Tissue, and Okabe-Ito Color-Safe colors cleanly', () => {
+    const hippo = STRUCTURE_BY_ID['L_deep_hippocampus'];
+    expect(resolveStructureColor(hippo, 'atlas')).toBe(hippo.atlasColor);
+    expect(resolveStructureColor(hippo, 'tissue')).toBe(hippo.tissueColor);
+    expect(resolveStructureColor(hippo, 'colorblind')).toMatch(/^#[0-9a-f]{6}$/i);
   });
 });

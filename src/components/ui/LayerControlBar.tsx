@@ -1,17 +1,23 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
+  Bookmark,
+  Camera,
   Eye,
   EyeOff,
   FlipHorizontal2,
   Ghost,
   Layers,
   Lock,
+  Plus,
   Scissors,
   SlidersHorizontal,
+  Trash2,
   X,
 } from 'lucide-react';
-import { LAYER_LABELS, SYSTEM_LABELS } from '../../data/atlasCatalog';
+import { ATLAS_STRUCTURES, LAYER_LABELS, SYSTEM_LABELS } from '../../data/atlasCatalog';
+import { CURATED_VIEWS } from '../../data/curatedViews';
 import { triggerLightImpact } from '../../lib/haptics';
+import { findStructuresNearSlice, formatMniSliceCoordinate } from '../../lib/sliceUtils';
 import { useAtlasStore } from '../../store/useAtlasStore';
 import type {
   AnatomicalSystemId,
@@ -47,14 +53,17 @@ function ModeIcon({ mode }: { mode: LayerVisibilityMode }) {
 }
 
 export function LayerControlBar() {
-  const [openPopover, setOpenPopover] = useState<'none' | 'systems' | 'slice'>('none');
+  const [openPopover, setOpenPopover] = useState<'none' | 'systems' | 'slice' | 'views'>('none');
+  const [newViewName, setNewViewName] = useState('');
 
   const layers = useAtlasStore((s) => s.layers);
   const systems = useAtlasStore((s) => s.systems);
   const hemispheres = useAtlasStore((s) => s.hemispheres);
+  const ghostOpacity = useAtlasStore((s) => s.ghostOpacity);
   const loadedPacks = useAtlasStore((s) => s.loadedPacks);
   const tier = useAtlasStore((s) => s.tier);
   const cycleLayer = useAtlasStore((s) => s.cycleLayer);
+  const setGhostOpacity = useAtlasStore((s) => s.setGhostOpacity);
   const toggleSystem = useAtlasStore((s) => s.toggleSystem);
   const toggleHemisphere = useAtlasStore((s) => s.toggleHemisphere);
 
@@ -64,12 +73,33 @@ export function LayerControlBar() {
   const setSliceAxis = useAtlasStore((s) => s.setSliceAxis);
   const setSliceOffset = useAtlasStore((s) => s.setSliceOffset);
   const toggleSliceFlip = useAtlasStore((s) => s.toggleSliceFlip);
+  const searchRevealStructure = useAtlasStore((s) => s.searchRevealStructure);
+
+  const savedViews = useAtlasStore((s) => s.savedViews);
+  const saveCurrentView = useAtlasStore((s) => s.saveCurrentView);
+  const applySavedView = useAtlasStore((s) => s.applySavedView);
+  const removeSavedView = useAtlasStore((s) => s.removeSavedView);
   const requireFeature = useAtlasStore((s) => s.requireFeature);
 
-  const togglePopover = (target: 'systems' | 'slice') => {
+  const intersectedStructures = useMemo(() => {
+    if (sliceAxis === 'none') return [];
+    const active = ATLAS_STRUCTURES.filter(
+      (s) => layers[s.layer] !== 'hidden' && systems[s.system],
+    );
+    return findStructuresNearSlice(sliceAxis, sliceOffset, active, 0.095, 8);
+  }, [sliceAxis, sliceOffset, layers, systems]);
+
+  const togglePopover = (target: 'systems' | 'slice' | 'views') => {
     if (target === 'systems' && !requireFeature('systems_overlays')) return;
     if (target === 'slice' && !requireFeature('slicing_planes')) return;
     setOpenPopover((curr) => (curr === target ? 'none' : target));
+  };
+
+  const handleSaveView = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newViewName.trim()) return;
+    await saveCurrentView(newViewName);
+    setNewViewName('');
   };
 
   return (
@@ -78,7 +108,7 @@ export function LayerControlBar() {
         <section className="dock-popover" id="systems-drawer" aria-label="Systems and Hemispheres">
           <div className="popover-header">
             <span className="popover-title">
-              <SlidersHorizontal size={14} /> Systems & Hemispheres
+              <SlidersHorizontal size={14} /> Systems, Hemispheres & Ghosting
             </span>
             <button
               type="button"
@@ -110,6 +140,21 @@ export function LayerControlBar() {
                 Right {hemispheres.right ? 'On' : 'Off'}
               </button>
             </div>
+          </div>
+
+          <div className="opacity-slider-row">
+            <span className="hemi-label">
+              Ghost Translucency: <code>{Math.round(ghostOpacity * 100)}%</code>
+            </span>
+            <input
+              id="ghost-opacity-slider"
+              type="range"
+              min={0.08}
+              max={0.6}
+              step={0.02}
+              value={ghostOpacity}
+              onChange={(e) => setGhostOpacity(parseFloat(e.target.value))}
+            />
           </div>
 
           <div className="systems-grid">
@@ -175,7 +220,7 @@ export function LayerControlBar() {
             <div className="slice-slider-block">
               <div className="slice-slider-meta">
                 <span>
-                  Offset ({sliceAxis}): <code>{(sliceOffset * 100).toFixed(0)} mm</code>
+                  Plane: <code>{formatMniSliceCoordinate(sliceAxis, sliceOffset)}</code>
                 </span>
                 <button
                   type="button"
@@ -195,8 +240,106 @@ export function LayerControlBar() {
                 value={sliceOffset}
                 onChange={(e) => setSliceOffset(parseFloat(e.target.value))}
               />
+              {intersectedStructures.length > 0 && (
+                <div className="slice-intersections">
+                  <span className="slice-int-label">At this plane:</span>
+                  <div className="slice-int-chips">
+                    {intersectedStructures.map((s) => (
+                      <button
+                        key={s.id}
+                        type="button"
+                        className="mini-chip"
+                        onClick={() => searchRevealStructure(s.id)}
+                      >
+                        {s.name}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           )}
+        </section>
+      )}
+
+      {openPopover === 'views' && (
+        <section className="dock-popover" id="views-drawer" aria-label="Curated and Saved 3D Views">
+          <div className="popover-header">
+            <span className="popover-title">
+              <Camera size={14} /> Curated & Saved 3D Views
+            </span>
+            <button
+              type="button"
+              className="icon-clear-btn"
+              onClick={() => setOpenPopover('none')}
+              aria-label="Close views drawer"
+            >
+              <X size={14} />
+            </button>
+          </div>
+
+          <form className="save-view-form" onSubmit={(e) => void handleSaveView(e)}>
+            <input
+              id="save-view-name-input"
+              type="text"
+              value={newViewName}
+              onChange={(e) => setNewViewName(e.target.value)}
+              placeholder="Save current camera, layers & slice…"
+            />
+            <button
+              type="submit"
+              id="save-view-submit-btn"
+              className="chip-btn chip-btn--on"
+              disabled={!newViewName.trim()}
+            >
+              <Plus size={13} /> Save
+            </button>
+          </form>
+
+          <div className="views-list">
+            {savedViews.map((v) => (
+              <div key={v.id} className="view-row">
+                <button
+                  type="button"
+                  className="view-row-main"
+                  onClick={() => {
+                    applySavedView(v);
+                    setOpenPopover('none');
+                  }}
+                >
+                  <Bookmark size={13} className="view-row-icon" />
+                  <span>
+                    <span className="system-toggle-name">{v.name}</span>
+                    <span className="system-toggle-note">{v.description}</span>
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  className="icon-clear-btn"
+                  aria-label={`Delete ${v.name}`}
+                  onClick={() => void removeSavedView(v.id)}
+                >
+                  <Trash2 size={13} />
+                </button>
+              </div>
+            ))}
+
+            {CURATED_VIEWS.map((v) => (
+              <button
+                key={v.id}
+                type="button"
+                id={`preset-view-${v.id}`}
+                className="system-toggle-row"
+                onClick={() => {
+                  applySavedView(v);
+                  setOpenPopover('none');
+                }}
+              >
+                <span className="system-toggle-name">{v.name}</span>
+                <span className="system-toggle-note">{v.description}</span>
+              </button>
+            ))}
+          </div>
         </section>
       )}
 
@@ -234,7 +377,7 @@ export function LayerControlBar() {
           id="open-systems-btn"
           className={`dock-tool-btn ${openPopover === 'systems' ? 'dock-tool-btn--active' : ''}`}
           onClick={() => togglePopover('systems')}
-          title="Systems Overlays & Left/Right Hemispheres"
+          title="Systems Overlays, Ghost Opacity & Left/Right Hemispheres"
         >
           {tier === 'free' ? <Lock size={13} /> : <SlidersHorizontal size={14} />}
           <span className="hide-xs">Systems</span>
@@ -251,6 +394,17 @@ export function LayerControlBar() {
         >
           {tier === 'free' ? <Lock size={13} /> : <Scissors size={14} />}
           <span className="hide-xs">{sliceAxis === 'none' ? 'Slice' : sliceAxis}</span>
+        </button>
+
+        <button
+          type="button"
+          id="open-views-btn"
+          className={`dock-tool-btn ${openPopover === 'views' ? 'dock-tool-btn--active' : ''}`}
+          onClick={() => togglePopover('views')}
+          title="Curated Clinical Views & Saved 3D Bookmarks"
+        >
+          <Camera size={14} />
+          <span className="hide-xs">Views</span>
         </button>
       </nav>
     </div>
