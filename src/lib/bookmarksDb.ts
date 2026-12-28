@@ -1,0 +1,77 @@
+import { openDB, type IDBPDatabase } from 'idb';
+import type { SavedCameraView, StructureNote } from '../types/anatomy';
+
+const DB_NAME = 'neuroatlas_user_data_v1';
+const DB_VERSION = 1;
+const STORE_VIEWS = 'saved_views';
+const STORE_NOTES = 'structure_notes';
+
+let userDbPromise: Promise<IDBPDatabase> | null = null;
+
+function getUserDb(): Promise<IDBPDatabase> {
+  if (!userDbPromise) {
+    userDbPromise = openDB(DB_NAME, DB_VERSION, {
+      upgrade(db) {
+        if (!db.objectStoreNames.contains(STORE_VIEWS)) {
+          db.createObjectStore(STORE_VIEWS, { keyPath: 'id' });
+        }
+        if (!db.objectStoreNames.contains(STORE_NOTES)) {
+          db.createObjectStore(STORE_NOTES, { keyPath: 'structureId' });
+        }
+      },
+    });
+  }
+  return userDbPromise;
+}
+
+export async function loadSavedViews(): Promise<SavedCameraView[]> {
+  if (typeof indexedDB === 'undefined') return [];
+  try {
+    const db = await getUserDb();
+    const list = (await db.getAll(STORE_VIEWS)) as SavedCameraView[];
+    return list.sort((a, b) => b.createdAt - a.createdAt);
+  } catch {
+    return [];
+  }
+}
+
+export async function putSavedView(view: SavedCameraView): Promise<void> {
+  if (typeof indexedDB === 'undefined') return;
+  try {
+    const db = await getUserDb();
+    await db.put(STORE_VIEWS, view);
+  } catch {
+    // Graceful no-op in restricted storage environments
+  }
+}
+
+export async function deleteSavedView(id: string): Promise<void> {
+  if (typeof indexedDB === 'undefined') return;
+  try {
+    const db = await getUserDb();
+    await db.delete(STORE_VIEWS, id);
+  } catch {
+    // Graceful no-op
+  }
+}
+
+export async function loadStructureNotes(): Promise<Record<string, StructureNote>> {
+  if (typeof indexedDB === 'undefined') return {};
+  try {
+    const db = await getUserDb();
+    const all = (await db.getAll(STORE_NOTES)) as StructureNote[];
+    return Object.fromEntries(all.map((n) => [n.structureId, n]));
+  } catch {
+    return {};
+  }
+}
+
+export async function putStructureNote(entry: StructureNote): Promise<void> {
+  if (typeof indexedDB === 'undefined') return;
+  try {
+    const db = await getUserDb();
+    await db.put(STORE_NOTES, entry);
+  } catch {
+    // Graceful no-op
+  }
+}

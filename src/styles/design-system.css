@@ -1431,6 +1431,235 @@ kbd {
   background: var(--border-strong);
 }
 
+/* Phase 2: Opacity slider, slice intersections, Saved Views, Pathways, Notes & Mastery */
+.opacity-slider-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border-hairline);
+}
+
+.opacity-slider-row input[type='range'] {
+  width: 100%;
+  accent-color: var(--accent-teal);
+}
+
+.opacity-slider-row code {
+  font-family: var(--font-mono);
+  color: var(--text-primary);
+}
+
+.slice-intersections {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border-hairline);
+}
+
+.slice-int-label {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.slice-int-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  max-height: 76px;
+  overflow-y: auto;
+}
+
+.save-view-form {
+  display: flex;
+  gap: 6px;
+}
+
+.save-view-form input {
+  flex: 1;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-strong);
+  font-size: 12px;
+  outline: none;
+}
+
+.save-view-form input:focus {
+  border-color: var(--accent-sky);
+}
+
+.views-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+.view-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+  background: rgba(56, 189, 248, 0.08);
+  border: 1px solid rgba(56, 189, 248, 0.25);
+}
+
+.view-row-main {
+  flex: 1;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  text-align: left;
+  min-width: 0;
+}
+
+.view-row-main > span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.view-row-icon {
+  color: var(--accent-sky);
+  margin-top: 2px;
+  flex-shrink: 0;
+}
+
+.browser-tabs--4 {
+  grid-template-columns: repeat(4, 1fr);
+}
+
+.icon-clear-btn--bookmarked {
+  color: var(--accent-amber);
+}
+
+.pathway-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pathway-card {
+  padding: 9px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-hairline);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pathway-name {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.pathway-nodes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.pathway-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.pathway-arrow {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.study-note-input {
+  width: 100%;
+  padding: 9px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-hairline);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 12.5px;
+  line-height: 1.45;
+  resize: vertical;
+  outline: none;
+  user-select: text;
+}
+
+.study-note-input:focus {
+  border-color: var(--accent-sky);
+}
+
+.mastery-strip {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--border-hairline);
+  background: rgba(255, 255, 255, 0.015);
+}
+
+.mastery-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.mastery-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.mastery-meta code {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--text-muted);
+}
+
+.mastery-track {
+  height: 5px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-elevated);
+  overflow: hidden;
+}
+
+.mastery-fill {
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: var(--accent-teal);
+  transition: width 220ms ease;
+}
+
+.study-stat--acc {
+  color: var(--accent-sky);
+}
+
+.study-hint-box {
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: rgba(245, 158, 11, 0.09);
+  border: 1px solid rgba(245, 158, 11, 0.3);
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--text-primary);
+}
+
+.study-btn-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
 /* ============================================================================
    MOBILE PORTRAIT RESPONSIVE OVERRIDES (< 960px)
    ============================================================================ */

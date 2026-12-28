@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import {
   Activity,
+  Bookmark,
   ChevronDown,
   ChevronUp,
   Crosshair,
@@ -9,6 +10,8 @@ import {
   Focus,
   GitBranch,
   GraduationCap,
+  NotebookPen,
+  Route,
   Stethoscope,
   X,
 } from 'lucide-react';
@@ -18,19 +21,22 @@ import {
   STRUCTURE_BY_ID,
   SYSTEM_LABELS,
 } from '../../data/atlasCatalog';
+import { getPathwaysForStructure } from '../../data/pathways';
 import { useAtlasStore } from '../../store/useAtlasStore';
 import type { AnatomicalSystemId, PrimaryLayerId } from '../../types/anatomy';
 
 type SheetDetent = 'peek' | 'half' | 'full';
+type BrowseTab = PrimaryLayerId | 'saved';
 
 export function InspectorPanel() {
   const [detent, setDetent] = useState<SheetDetent>('half');
-  const [browseLayer, setBrowseLayer] = useState<PrimaryLayerId>('cortical');
+  const [browseTab, setBrowseTab] = useState<BrowseTab>('cortical');
   const [browseSystem, setBrowseSystem] = useState<AnatomicalSystemId | 'all'>('all');
   const dragStartY = useRef<number | null>(null);
 
   const selectedId = useAtlasStore((s) => s.selectedId);
   const isolatedId = useAtlasStore((s) => s.isolatedId);
+  const structureNotes = useAtlasStore((s) => s.structureNotes);
   const selectStructure = useAtlasStore((s) => s.selectStructure);
   const focusStructure = useAtlasStore((s) => s.focusStructure);
   const isolateStructure = useAtlasStore((s) => s.isolateStructure);
@@ -38,24 +44,37 @@ export function InspectorPanel() {
   const hideStructure = useAtlasStore((s) => s.hideStructure);
   const searchRevealStructure = useAtlasStore((s) => s.searchRevealStructure);
   const openStudy = useAtlasStore((s) => s.openStudy);
+  const toggleBookmark = useAtlasStore((s) => s.toggleBookmark);
+  const updateStructureNote = useAtlasStore((s) => s.updateStructureNote);
 
   const structure = selectedId ? STRUCTURE_BY_ID[selectedId] : null;
-
-  const layerStructures = useMemo(
-    () => ATLAS_STRUCTURES.filter((s) => s.layer === browseLayer),
-    [browseLayer],
+  const noteRecord = structure ? structureNotes[structure.id] : undefined;
+  const isBookmarked = noteRecord?.bookmarked ?? false;
+  const relatedPathways = useMemo(
+    () => (structure ? getPathwaysForStructure(structure.id) : []),
+    [structure],
   );
+
+  const tabStructures = useMemo(() => {
+    if (browseTab === 'saved') {
+      return ATLAS_STRUCTURES.filter((s) => {
+        const rec = structureNotes[s.id];
+        return Boolean(rec?.bookmarked || rec?.note?.trim());
+      });
+    }
+    return ATLAS_STRUCTURES.filter((s) => s.layer === browseTab);
+  }, [browseTab, structureNotes]);
 
   const availableSystems = useMemo(() => {
     const uniq = new Set<AnatomicalSystemId>();
-    for (const s of layerStructures) uniq.add(s.system);
+    for (const s of tabStructures) uniq.add(s.system);
     return [...uniq];
-  }, [layerStructures]);
+  }, [tabStructures]);
 
   const browseList = useMemo(() => {
-    if (browseSystem === 'all') return layerStructures;
-    return layerStructures.filter((s) => s.system === browseSystem);
-  }, [layerStructures, browseSystem]);
+    if (browseSystem === 'all') return tabStructures;
+    return tabStructures.filter((s) => s.system === browseSystem);
+  }, [tabStructures, browseSystem]);
 
   const handleGrabPointerDown = (e: React.PointerEvent) => {
     dragStartY.current = e.clientY;
@@ -116,6 +135,16 @@ export function InspectorPanel() {
             </div>
 
             <div className="inspector-header-btns">
+              <button
+                type="button"
+                id="inspector-bookmark-btn"
+                className={`icon-clear-btn ${isBookmarked ? 'icon-clear-btn--bookmarked' : ''}`}
+                aria-label={isBookmarked ? 'Remove bookmark' : 'Bookmark structure'}
+                title={isBookmarked ? 'Bookmarked' : 'Bookmark for Saved tab'}
+                onClick={() => void toggleBookmark(structure.id)}
+              >
+                <Bookmark size={15} fill={isBookmarked ? 'currentColor' : 'none'} />
+              </button>
               <button
                 type="button"
                 className="icon-clear-btn show-mobile-only"
@@ -204,11 +233,61 @@ export function InspectorPanel() {
               <p>{structure.pathways}</p>
             </div>
 
+            {relatedPathways.length > 0 && (
+              <div className="clinical-section">
+                <h3>
+                  <Route size={14} /> Interactive Neural Circuits
+                </h3>
+                <div className="pathway-list">
+                  {relatedPathways.map((circuit) => (
+                    <div key={circuit.id} className="pathway-card">
+                      <div className="pathway-name">{circuit.name}</div>
+                      <div className="pathway-nodes">
+                        {circuit.nodes.map((nodeId, idx) => {
+                          const node = STRUCTURE_BY_ID[nodeId];
+                          if (!node) return null;
+                          const isCurrent = nodeId === structure.id;
+                          return (
+                            <span key={nodeId} className="pathway-step">
+                              <button
+                                type="button"
+                                className={`mini-chip ${isCurrent ? 'mini-chip--on' : ''}`}
+                                onClick={() => searchRevealStructure(nodeId)}
+                              >
+                                {node.name.replace(/ \(Left\)| \(Right\)/g, '')}
+                              </button>
+                              {idx < circuit.nodes.length - 1 && (
+                                <span className="pathway-arrow">→</span>
+                              )}
+                            </span>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
             <div className="clinical-section clinical-section--highlight">
               <h3>
                 <Stethoscope size={14} /> High-Yield Clinical Correlates
               </h3>
               <p>{structure.clinicalCorrelates}</p>
+            </div>
+
+            <div className="clinical-section">
+              <h3>
+                <NotebookPen size={14} /> Personal Study Notes (Saved Offline)
+              </h3>
+              <textarea
+                id="inspector-study-note"
+                className="study-note-input"
+                rows={3}
+                value={noteRecord?.note ?? ''}
+                placeholder="Add exam mnemonics, lecture pearls, or lesion reminders…"
+                onChange={(e) => void updateStructureNote(structure.id, e.target.value)}
+              />
             </div>
           </div>
         </div>
@@ -224,20 +303,21 @@ export function InspectorPanel() {
             </p>
           </div>
 
-          <div className="browser-tabs" role="tablist">
-            {(['cortical', 'midbrain', 'deep'] as PrimaryLayerId[]).map((layerId) => (
+          <div className="browser-tabs browser-tabs--4" role="tablist">
+            {(['cortical', 'midbrain', 'deep', 'saved'] as BrowseTab[]).map((tabId) => (
               <button
-                key={layerId}
+                key={tabId}
                 type="button"
+                id={`browse-tab-${tabId}`}
                 role="tab"
-                aria-selected={browseLayer === layerId}
-                className={`browser-tab ${browseLayer === layerId ? 'browser-tab--active' : ''}`}
+                aria-selected={browseTab === tabId}
+                className={`browser-tab ${browseTab === tabId ? 'browser-tab--active' : ''}`}
                 onClick={() => {
-                  setBrowseLayer(layerId);
+                  setBrowseTab(tabId);
                   setBrowseSystem('all');
                 }}
               >
-                {LAYER_LABELS[layerId]}
+                {tabId === 'saved' ? 'Saved' : LAYER_LABELS[tabId]}
               </button>
             ))}
           </div>
@@ -265,23 +345,31 @@ export function InspectorPanel() {
           )}
 
           <div className="browser-list">
-            {browseList.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                className="browser-item"
-                onClick={() => searchRevealStructure(item.id)}
-              >
-                <span
-                  className="color-dot"
-                  style={{ backgroundColor: item.atlasColor }}
-                />
-                <span className="browser-item-text">
-                  <span className="browser-item-name">{item.name}</span>
-                  <span className="browser-item-sys">{SYSTEM_LABELS[item.system]}</span>
-                </span>
-              </button>
-            ))}
+            {browseList.length === 0 ? (
+              <div className="search-empty">
+                {browseTab === 'saved'
+                  ? 'No bookmarked structures yet. Tap the bookmark icon on any structure to save it here.'
+                  : 'No structures match this filter.'}
+              </div>
+            ) : (
+              browseList.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  className="browser-item"
+                  onClick={() => searchRevealStructure(item.id)}
+                >
+                  <span
+                    className="color-dot"
+                    style={{ backgroundColor: item.atlasColor }}
+                  />
+                  <span className="browser-item-text">
+                    <span className="browser-item-name">{item.name}</span>
+                    <span className="browser-item-sys">{SYSTEM_LABELS[item.system]}</span>
+                  </span>
+                </button>
+              ))
+            )}
           </div>
 
           <div className="shortcut-footer">
@@ -289,7 +377,7 @@ export function InspectorPanel() {
               <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> Cycle layers
             </span>
             <span>
-              <kbd>T</kbd> Tissue
+              <kbd>T</kbd> Shading
             </span>
             <span>
               <kbd>R</kbd> Reset

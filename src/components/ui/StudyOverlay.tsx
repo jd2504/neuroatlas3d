@@ -2,15 +2,22 @@ import { useMemo, useState } from 'react';
 import {
   ArrowRight,
   CheckCircle2,
+  Clock,
   Eye,
   GraduationCap,
   HelpCircle,
+  Lightbulb,
   Palette,
   RotateCw,
   X,
   XCircle,
 } from 'lucide-react';
-import { ATLAS_STRUCTURES, LAYER_LABELS, STRUCTURE_BY_ID } from '../../data/atlasCatalog';
+import {
+  ATLAS_STRUCTURES,
+  LAYER_LABELS,
+  STRUCTURE_BY_ID,
+  SYSTEM_LABELS,
+} from '../../data/atlasCatalog';
 import { createInitialCard, formatIntervalPreview } from '../../lib/fsrs';
 import { evaluateAnatomyAnswer, generateSmartDistractors } from '../../lib/fuzzyMatch';
 import { useAtlasStore } from '../../store/useAtlasStore';
@@ -36,21 +43,27 @@ export function StudyOverlay() {
   const studyOpen = useAtlasStore((s) => s.studyOpen);
   const studyMode = useAtlasStore((s) => s.studyMode);
   const studyFilterLayer = useAtlasStore((s) => s.studyFilterLayer);
+  const studyDueOnly = useAtlasStore((s) => s.studyDueOnly);
   const studyTissueExam = useAtlasStore((s) => s.studyTissueExam);
   const studyPinInputMode = useAtlasStore((s) => s.studyPinInputMode);
   const studyTargetId = useAtlasStore((s) => s.studyTargetId);
   const studyFeedback = useAtlasStore((s) => s.studyFeedback);
   const studyFlashcardFlipped = useAtlasStore((s) => s.studyFlashcardFlipped);
+  const studyHintShown = useAtlasStore((s) => s.studyHintShown);
+  const studySessionStats = useAtlasStore((s) => s.studySessionStats);
   const fsrsCards = useAtlasStore((s) => s.fsrsCards);
 
   const closeStudy = useAtlasStore((s) => s.closeStudy);
   const setStudyMode = useAtlasStore((s) => s.setStudyMode);
   const setStudyFilterLayer = useAtlasStore((s) => s.setStudyFilterLayer);
+  const setStudyDueOnly = useAtlasStore((s) => s.setStudyDueOnly);
   const setStudyTissueExam = useAtlasStore((s) => s.setStudyTissueExam);
   const setStudyPinInputMode = useAtlasStore((s) => s.setStudyPinInputMode);
+  const revealStudyHint = useAtlasStore((s) => s.revealStudyHint);
   const flipFlashcard = useAtlasStore((s) => s.flipFlashcard);
   const nextStudyCard = useAtlasStore((s) => s.nextStudyCard);
   const setStudyFeedback = useAtlasStore((s) => s.setStudyFeedback);
+  const recordStudyAttempt = useAtlasStore((s) => s.recordStudyAttempt);
   const rateCurrentStudyCard = useAtlasStore((s) => s.rateCurrentStudyCard);
   const searchRevealStructure = useAtlasStore((s) => s.searchRevealStructure);
 
@@ -60,17 +73,31 @@ export function StudyOverlay() {
     if (!target) return [];
     const distractors = generateSmartDistractors(target, ATLAS_STRUCTURES, 3);
     const list = [target, ...distractors];
-    // Deterministic shuffle per target so order doesn't jump on re-render
     return list.sort((a, b) => a.name.localeCompare(b.name));
   }, [target]);
+
+  const masteryByLayer = useMemo(() => {
+    const layers: PrimaryLayerId[] = ['cortical', 'midbrain', 'deep'];
+    return layers.map((layer) => {
+      const all = ATLAS_STRUCTURES.filter((s) => s.layer === layer);
+      const studied = all.filter((s) => (fsrsCards[s.id]?.reps ?? 0) > 0).length;
+      const pct = all.length > 0 ? Math.round((studied / all.length) * 100) : 0;
+      return { layer, studied, total: all.length, pct };
+    });
+  }, [fsrsCards]);
 
   if (!studyOpen || !target) return null;
 
   const currentCard = fsrsCards[target.id] ?? createInitialCard(target.id);
   const reviewedCount = Object.keys(fsrsCards).length;
+  const accuracyPct =
+    studySessionStats.attempted > 0
+      ? Math.round((studySessionStats.correct / studySessionStats.attempted) * 100)
+      : null;
 
   const handleMcSelect = async (choiceId: string) => {
     const correct = choiceId === target.id;
+    recordStudyAttempt(correct);
     setStudyFeedback({
       correct,
       message: correct
@@ -83,6 +110,7 @@ export function StudyOverlay() {
   const handleFreeTextSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const result = evaluateAnatomyAnswer(freeText, target);
+    recordStudyAttempt(result.isCorrect);
     setStudyFeedback({
       correct: result.isCorrect,
       message: result.isCorrect
@@ -93,6 +121,7 @@ export function StudyOverlay() {
   };
 
   const handleFsrsRate = async (rating: FsrsRating) => {
+    recordStudyAttempt(rating >= 3);
     await rateCurrentStudyCard(rating);
     setFreeText('');
     nextStudyCard();
@@ -104,7 +133,12 @@ export function StudyOverlay() {
         <div className="study-title-row">
           <GraduationCap size={16} />
           <h2>Study & FSRS Deck</h2>
-          <span className="study-stat">{reviewedCount} studied</span>
+          <span className="study-stat">
+            {reviewedCount}/{ATLAS_STRUCTURES.length}
+          </span>
+          {accuracyPct !== null && (
+            <span className="study-stat study-stat--acc">{accuracyPct}%</span>
+          )}
         </div>
         <button
           type="button"
@@ -115,6 +149,23 @@ export function StudyOverlay() {
         >
           <X size={16} />
         </button>
+      </div>
+
+      {/* Phase 2: Per-Layer Mastery Progress Bars */}
+      <div className="mastery-strip" aria-label="FSRS Layer Mastery">
+        {masteryByLayer.map((m) => (
+          <div key={m.layer} className="mastery-item">
+            <div className="mastery-meta">
+              <span>{LAYER_LABELS[m.layer]}</span>
+              <code>
+                {m.studied}/{m.total}
+              </code>
+            </div>
+            <div className="mastery-track">
+              <div className="mastery-fill" style={{ width: `${m.pct}%` }} />
+            </div>
+          </div>
+        ))}
       </div>
 
       <div className="study-mode-tabs" role="tablist">
@@ -153,15 +204,26 @@ export function StudyOverlay() {
           ))}
         </div>
 
-        <button
-          type="button"
-          id="study-tissue-toggle"
-          className={`chip-btn ${studyTissueExam ? 'chip-btn--on' : ''}`}
-          onClick={() => setStudyTissueExam(!studyTissueExam)}
-          title="Exam mode: strip color hints using realistic tissue shading"
-        >
-          <Palette size={12} /> Tissue Exam
-        </button>
+        <div className="study-filter-group">
+          <button
+            type="button"
+            id="study-due-toggle"
+            className={`chip-btn ${studyDueOnly ? 'chip-btn--on' : ''}`}
+            onClick={() => setStudyDueOnly(!studyDueOnly)}
+            title="Show only FSRS cards due for review"
+          >
+            <Clock size={12} /> Due
+          </button>
+          <button
+            type="button"
+            id="study-tissue-toggle"
+            className={`chip-btn ${studyTissueExam ? 'chip-btn--on' : ''}`}
+            onClick={() => setStudyTissueExam(!studyTissueExam)}
+            title="Exam mode: strip color hints using realistic tissue shading"
+          >
+            <Palette size={12} /> Tissue
+          </button>
+        </div>
       </div>
 
       <div className="study-body">
@@ -234,16 +296,29 @@ export function StudyOverlay() {
           <div className="study-card-section">
             <p className="study-prompt-label">Locate and tap on the 3D brain:</p>
             <h3 className="study-target-name">{target.name}</h3>
-            <p className="study-hint">
-              Tip: Rotate the model and cycle Cortical to Ghost or Hidden to tap midbrain and deep structures directly.
-            </p>
-            <button
-              type="button"
-              className="secondary-btn"
-              onClick={() => searchRevealStructure(target.id)}
-            >
-              <Eye size={14} /> Reveal & Focus Target
-            </button>
+            {studyHintShown && (
+              <div className="study-hint-box">
+                <strong>Hint:</strong> {LAYER_LABELS[target.layer]} · {SYSTEM_LABELS[target.system]} — Blood supply: {target.bloodSupply}
+              </div>
+            )}
+            <div className="study-btn-row">
+              <button
+                type="button"
+                id="study-hint-btn"
+                className="secondary-btn"
+                onClick={revealStudyHint}
+                disabled={studyHintShown}
+              >
+                <Lightbulb size={14} /> Hint
+              </button>
+              <button
+                type="button"
+                className="secondary-btn"
+                onClick={() => searchRevealStructure(target.id)}
+              >
+                <Eye size={14} /> Reveal Target
+              </button>
+            </div>
           </div>
         )}
 
@@ -256,13 +331,29 @@ export function StudyOverlay() {
             <blockquote className="vignette-box">
               {target.vignettePrompt ?? target.clinicalCorrelates}
             </blockquote>
-            <button
-              type="button"
-              className="secondary-btn"
-              onClick={() => searchRevealStructure(target.id)}
-            >
-              <Eye size={14} /> Show Lesion Location
-            </button>
+            {studyHintShown && (
+              <div className="study-hint-box">
+                <strong>Hint:</strong> Look in the <strong>{LAYER_LABELS[target.layer]}</strong> layer ({SYSTEM_LABELS[target.system]}). Vascular territory: {target.bloodSupply}
+              </div>
+            )}
+            <div className="study-btn-row">
+              <button
+                type="button"
+                id="study-vignette-hint-btn"
+                className="secondary-btn"
+                onClick={revealStudyHint}
+                disabled={studyHintShown}
+              >
+                <Lightbulb size={14} /> Hint
+              </button>
+              <button
+                type="button"
+                className="secondary-btn"
+                onClick={() => searchRevealStructure(target.id)}
+              >
+                <Eye size={14} /> Show Lesion
+              </button>
+            </div>
           </div>
         )}
 

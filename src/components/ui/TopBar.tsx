@@ -131,12 +131,18 @@ export function TopBar({ searchInputRef }: TopBarProps) {
         <button
           type="button"
           id="toggle-tissue-btn"
-          className={`action-btn ${shadingMode === 'tissue' ? 'action-btn--active' : ''}`}
+          className={`action-btn ${shadingMode !== 'atlas' ? 'action-btn--active' : ''}`}
           onClick={toggleShadingMode}
-          title="Toggle Color-Coded Atlas vs Realistic Tissue shading (T)"
+          title="Cycle shading: Atlas → Realistic Tissue → Color-Safe (T)"
         >
           {tier === 'free' && shadingMode === 'atlas' ? <Lock size={13} /> : <Palette size={14} />}
-          <span className="hide-xs">{shadingMode === 'tissue' ? 'Tissue' : 'Atlas'}</span>
+          <span className="hide-xs">
+            {shadingMode === 'tissue'
+              ? 'Tissue'
+              : shadingMode === 'colorblind'
+                ? 'Color-Safe'
+                : 'Atlas'}
+          </span>
         </button>
 
         <button

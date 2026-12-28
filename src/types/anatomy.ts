@@ -22,7 +22,7 @@ export type LayerVisibilityMode = 'solid' | 'ghost' | 'hidden';
 
 export type Hemisphere = 'left' | 'right' | 'midline';
 
-export type ShadingMode = 'atlas' | 'tissue';
+export type ShadingMode = 'atlas' | 'tissue' | 'colorblind';
 
 export type SliceAxis = 'none' | 'axial' | 'coronal' | 'sagittal';
 
@@ -77,6 +77,30 @@ export interface ViewSnapshot {
   hemispheres: { left: boolean; right: boolean };
   isolatedId: string | null;
   hiddenStructureIds: string[];
+}
+
+export interface SavedCameraView {
+  id: string;
+  name: string;
+  description: string;
+  isBuiltIn?: boolean;
+  createdAt: number;
+  camera: CameraFocusPreset;
+  layers: Record<PrimaryLayerId, LayerVisibilityMode>;
+  systems: Record<AnatomicalSystemId, boolean>;
+  hemispheres: { left: boolean; right: boolean };
+  shadingMode?: ShadingMode;
+  sliceAxis: SliceAxis;
+  sliceOffset: number;
+  sliceFlip: boolean;
+  selectedId: string | null;
+}
+
+export interface StructureNote {
+  structureId: string;
+  bookmarked: boolean;
+  note: string;
+  updatedAt: number;
 }
 
 export type StudyMode =

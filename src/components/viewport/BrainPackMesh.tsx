@@ -4,6 +4,7 @@ import { useThree, type ThreeEvent } from '@react-three/fiber';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'meshoptimizer';
 import { STRUCTURE_BY_MESH_NODE } from '../../data/atlasCatalog';
+import { resolveStructureColor } from '../../lib/colorPalettes';
 import { triggerSelectionHaptic } from '../../lib/haptics';
 import { useAtlasStore } from '../../store/useAtlasStore';
 import type { AtlasStructure, LayerVisibilityMode, PackId } from '../../types/anatomy';
@@ -152,12 +153,13 @@ function SingleAnatomyMesh({
 }: SingleAnatomyMeshProps) {
   const { structure, geometry } = entry;
   const shadingMode = useAtlasStore((s) => s.shadingMode);
+  const ghostOpacity = useAtlasStore((s) => s.ghostOpacity);
   const selectStructure = useAtlasStore((s) => s.selectStructure);
   const focusStructure = useAtlasStore((s) => s.focusStructure);
   const setHoveredId = useAtlasStore((s) => s.setHoveredId);
   const { invalidate } = useThree();
 
-  const baseColor = shadingMode === 'tissue' ? structure.tissueColor : structure.atlasColor;
+  const baseColor = resolveStructureColor(structure, shadingMode);
   const hasVertexColors = Boolean(geometry.attributes.color);
 
   const [materials] = useState<MaterialBundle>(() =>
@@ -189,13 +191,14 @@ function SingleAnatomyMesh({
     bundle.solid.needsUpdate = true;
 
     bundle.ghost.uniforms.uColor.value.set(baseColor);
+    bundle.ghost.uniforms.uOpacity.value = ghostOpacity;
     bundle.ghost.uniforms.uUseClip.value = clipPlane ? 1.0 : 0.0;
     if (clipPlane) {
       bundle.ghost.uniforms.uClipNormal.value.copy(clipPlane.normal);
       bundle.ghost.uniforms.uClipConstant.value = clipPlane.constant;
     }
     invalidate();
-  }, [baseColor, isSelected, isHovered, isStudyPinned, clipPlane, invalidate]);
+  }, [baseColor, ghostOpacity, isSelected, isHovered, isStudyPinned, clipPlane, invalidate]);
 
   useEffect(() => {
     const bundle = matsRef.current;
