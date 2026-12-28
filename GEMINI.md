@@ -1,0 +1,75 @@
+# NeuroAtlas 3D
+
+Cross-platform interactive 3D neuroanatomy atlas (Web/PWA, iOS, Android) for medical, nursing, and neuroscience students.
+
+## Stack & Layout
+
+- **Frontend**: React 19, TypeScript, Vite 8 (Rolldown `codeSplitting`), Vanilla CSS (`src/styles/design-system.css`), Zustand 5 (`src/store/useAtlasStore.ts`), `idb`, `lucide-react`.
+- **3D Engine**: Three.js `0.188`, `@react-three/fiber`, `@react-three/drei`, `meshoptimizer` (WASM decode), `frameloop="demand"`.
+- **Mobile Shells**: Capacitor (`com.neuroatlas.app`, `@capacitor/haptics`) in `ios/` (SwiftPM) and `android/` (Gradle), synced from `dist/`.
+- **Tests / Lint**: Vitest (`src/lib/__tests__/`), Oxlint (`.oxlintrc.json`, zero warnings enforced).
+- **CI**: `.github/workflows/ci.yml` on Node 22 (`lint --deny-warnings`, `test`, zero-warning build with JS chunks <= 500 kB, `typecheck:pipeline`, permissive SPDX runtime license audit).
+
+Key directories:
+- `src/components/viewport/` — `BrainViewport.tsx`, `BrainPackMesh.tsx`, `OrientationGizmo.tsx`
+- `src/components/ui/` — `TopBar.tsx`, `LayerControlBar.tsx`, `InspectorPanel.tsx`, lazy-loaded `StudyOverlay.tsx`, `ProGateModal.tsx`, `FirstRunTutorialModal.tsx`, `BackupRestoreModal.tsx`
+- `src/data/catalog/` — 5 modular catalog files (155 structures) aggregated by `src/data/atlasCatalog.ts`
+- `src/data/` — `curatedViews.ts` (5 presets), `pathways.ts` (7 circuits), generated `generatedCameraFocus.json`, `generatedModelVersion.json`, `generatedOccludedTargets.json`
+- `src/lib/` — `fsrs.ts`, `bookmarksDb.ts`, `backupRestore.ts`, `entitlements.ts`, `sliceUtils.ts`, `clippedRaycast.ts`, `fuzzyMatch.ts`, `studyLogic.ts`, `colorPalettes.ts`, `localPreferences.ts`, `haptics.ts`
+- `src/lib/billing/` — `RevenueCatAdapter`, `StripeAdapter`, `LocalDemoAdapter`, `cache.ts` (configured via `.env.example`, public keys only)
+- `assets-pipeline/` — `build-packs.ts`, `build-icons.ts`, `build-standalone-preview.ts`, `gifti.ts`, `mesh-checks.ts`, `sources/`
+- `public/models/` — 5 Meshopt-compressed `.glb` packs + `manifest.json` (155 meshes, 121,821 tris, ~1.51 MB total)
+- `public/sw.js` — Service worker (currently `neuroatlas-3d-v3`)
+
+## Critical Architectural Invariants
+
+1. **Non-mirrored coordinate space (never flip X carelessly)**
+   - `assets-pipeline/gifti.ts` `mniMmToScene(xMm, yMm, zMm)` returns `[-xMm / 100, (zMm - 10) / 100, (yMm + 18) / 100]`.
+   - Scene axes: `+X` = patient **Left**, `+Y` = Superior, `+Z` = Anterior (1 unit = 100 mm).
+   - Negating X makes the mapping a pure rotation (not a reflection). All 155 meshes must keep outward CCW winding (checked by `mesh-checks.ts` and `modelAssets.test.ts`).
+   - `sliceOffset` runs in anatomical direction (Right, Superior, Anterior); always pass through `sliceOffsetToScene(axis, offset)` before comparing against scene geometry (only `sagittal` negates).
+2. **Model versioning & user data migrations**
+   - Model URLs include the content hash from `src/data/generatedModelVersion.json` (currently `ed466340a609`). Rebuild assets via `npm run build:assets` and bump `CACHE_NAME` in `public/sw.js` when shipped models or core assets change.
+   - IndexedDB databases:
+     - `neuroatlas_study_db` (v1, store `fsrs_cards`)
+     - `neuroatlas_user_data_v1` (v2, stores `saved_views`, `structure_notes`); v1 -> v2 migrates pre-fix mirrored saved views via `migrateMirroredView`.
+3. **1:1 Manifest-to-Catalog Parity**
+   - Every `meshNode` in `public/models/manifest.json` must match an entry in `src/data/atlasCatalog.ts` (155 structures: 68 `cortex`, 31 `midbrain_brainstem`, 24 `deep_nuclei`, 16 `white_matter`, 16 `vasculature`).
+4. **Quiz & Study Integrity**
+   - Never leak target names before answering (hover, slice panel, etc.).
+   - Distractors are randomized from proximate same-hemisphere structures (`fuzzyMatch.ts`).
+   - 65 structures in `generatedOccludedTargets.json` auto-ghost surroundings when highlighted.
+   - Raycasting must ignore clipped/sliced geometry (`clippedRaycast.ts`).
+   - First tap grades once; Reveal counts as a miss; Find/Vignette Peel/Put back actions are ungraded; mastery requires two spaced consecutive correct reviews (`correctStreak`).
+5. **Entitlements & Billing**
+   - Okabe-Ito Color-Safe shading is **free** for all tiers; Realistic Tissue (`tissue_mode`), `layer_midbrain`, `layer_deep`, `systems_overlays`, `slicing_planes`, and `study_suite` are Pro-gated.
+   - `applySavedView` must enforce feature gates.
+   - Never place secret keys in `VITE_*` env vars. Never allow demo tier escalation when `canToggleDemoTier` is false (production billing mode).
+6. **Build, Bundle, Git Hygiene & License Constraints**
+   - Keep `vite.config.ts` Rolldown `codeSplitting` groups acyclic with every JS chunk <= 500 kB and zero Vite build warnings.
+   - Lazy-load conditional modals/overlays (`React.lazy` + `Suspense`) with online idle prefetch.
+   - Runtime dependencies and neuroimaging datasets must remain commercially permissive (`BSD-3-Clause`, `MIT`, `ISC`, `0BSD`, `OFL-1.1`); no GPL/LGPL/AGPL/MPL/CC-BY-SA runtime packages.
+   - Keep `.agents/` in `.gitignore` (asserted by `src/lib/__tests__/buildAndCi.test.ts`).
+
+## Known Open Issues / Technical Debt
+
+- **Root `LICENSE` mismatch**: Repo root `LICENSE` is GPL-3.0 (from initial commit), whereas all datasets and runtime dependencies are strictly permissive. Needs owner decision before commercial / App Store release.
+- **Schematic geometry**: The 71 hand-sculpted structures (non-`fsaverage5`/non-ENIGMA) are simplified shapes and are not yet labeled `"schematic"` in the UI.
+- **Coordinate labeling**: UI/manifest say `"MNI152"`, while the `fsaverage5` cortex uses MNI305 coordinates.
+- **Clinical content audit**: Known PR #4 backlog notes clinical text errors, wrong FMA IDs, and missing references still need review.
+- **Slice fidelity**: Near-slice structure list omits some structures, and cross-sections do not render distinct grey/white matter contrast.
+- **FSRS fidelity**: `src/lib/fsrs.ts` is a compact FSRS-inspired scheduler rather than full FSRS parameters.
+- **External fonts**: `IBM Plex Sans` & `JetBrains Mono` are loaded from Google Fonts in `index.html` (check offline fallback appearance).
+- **Native QA gap**: iOS and Android shells and real-device v1->v2 saved-view migration have not yet been verified on physical devices.
+
+## Common Commands
+
+- `npm run dev` — Vite dev server (`http://localhost:5173`)
+- `npm run lint -- --deny-warnings` — Oxlint (must be 0 warnings, 0 errors)
+- `npm test` — Vitest unit tests (7 test files in `src/lib/__tests__/`)
+- `npm run build` — `tsc -b && vite build` (must emit 0 warnings, chunks <= 500 kB)
+- `npm run typecheck:pipeline` — Strict TS check on `assets-pipeline/*.ts`
+- `npm run build:assets` — Rebuild GLBs, manifest, camera focus, version hash, occlusion map
+- `npm run build:icons` — Regenerate 37 PWA, iOS, and Android icon/splash assets
+- `npm run build:preview` — Build standalone HTML preview (`dist/neuroatlas_3d_preview.html`)
+- `npm run cap:sync` — Build web bundle and sync Capacitor `ios/` & `android/`
