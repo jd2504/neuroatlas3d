@@ -136,6 +136,7 @@ export function StudyOverlay() {
   );
 
   const handleMcSelect = async (choiceId: string) => {
+    if (studyFeedback) return;
     const correct = choiceId === target.id;
     recordStudyAttempt(correct);
     setStudyFeedback({
@@ -149,6 +150,7 @@ export function StudyOverlay() {
 
   const handleFreeTextSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (studyFeedback) return;
     const result = evaluateAnatomyAnswer(freeText, target);
     recordStudyAttempt(result.isCorrect);
     setStudyFeedback({

@@ -90,3 +90,41 @@ export async function putStructureNote(entry: StructureNote): Promise<void> {
     // Graceful no-op
   }
 }
+
+export async function replaceAllUserData(
+  views: SavedCameraView[],
+  notes: StructureNote[],
+): Promise<void> {
+  if (typeof indexedDB === 'undefined') return;
+  const db = await getUserDb();
+  const tx = db.transaction([STORE_VIEWS, STORE_NOTES], 'readwrite');
+  const viewStore = tx.objectStore(STORE_VIEWS);
+  const noteStore = tx.objectStore(STORE_NOTES);
+  await viewStore.clear();
+  await noteStore.clear();
+  for (const view of views) {
+    await viewStore.put(view);
+  }
+  for (const note of notes) {
+    await noteStore.put(note);
+  }
+  await tx.done;
+}
+
+export async function bulkPutUserData(
+  views: SavedCameraView[],
+  notes: StructureNote[],
+): Promise<void> {
+  if (typeof indexedDB === 'undefined' || (views.length === 0 && notes.length === 0)) return;
+  const db = await getUserDb();
+  const tx = db.transaction([STORE_VIEWS, STORE_NOTES], 'readwrite');
+  const viewStore = tx.objectStore(STORE_VIEWS);
+  const noteStore = tx.objectStore(STORE_NOTES);
+  for (const view of views) {
+    await viewStore.put(view);
+  }
+  for (const note of notes) {
+    await noteStore.put(note);
+  }
+  await tx.done;
+}

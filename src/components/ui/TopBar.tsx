@@ -1,7 +1,9 @@
 import { useMemo, useRef, useState } from 'react';
 import {
   Brain,
+  Database,
   GraduationCap,
+  HelpCircle,
   Lock,
   Palette,
   RotateCcw,
@@ -36,6 +38,11 @@ export function TopBar({ searchInputRef }: TopBarProps) {
   const closeStudy = useAtlasStore((s) => s.closeStudy);
   const tier = useAtlasStore((s) => s.tier);
   const setTier = useAtlasStore((s) => s.setTier);
+  const canToggleDemoTier = useAtlasStore((s) => s.canToggleDemoTier);
+  const billingProviderLabel = useAtlasStore((s) => s.billingProviderLabel);
+  const openProUpgradeModal = useAtlasStore((s) => s.openProUpgradeModal);
+  const openTutorial = useAtlasStore((s) => s.openTutorial);
+  const openBackupModal = useAtlasStore((s) => s.openBackupModal);
 
   const results = useMemo(() => searchAtlasStructures(query, 10), [query]);
 
@@ -130,12 +137,38 @@ export function TopBar({ searchInputRef }: TopBarProps) {
 
         <button
           type="button"
+          id="open-tutorial-btn"
+          className="action-btn"
+          onClick={openTutorial}
+          title="Open interactive gesture & workflow guide (?)"
+        >
+          <HelpCircle size={14} />
+          <span className="hide-xs">Guide</span>
+        </button>
+
+        <button
+          type="button"
+          id="open-backup-btn"
+          className="action-btn"
+          onClick={openBackupModal}
+          title="Export or restore offline JSON backup"
+        >
+          <Database size={14} />
+          <span className="hide-xs">Backup</span>
+        </button>
+
+        <button
+          type="button"
           id="toggle-tissue-btn"
           className={`action-btn ${shadingMode !== 'atlas' ? 'action-btn--active' : ''}`}
           onClick={toggleShadingMode}
-          title="Cycle shading: Atlas → Realistic Tissue → Color-Safe (T)"
+          title={
+            tier === 'free'
+              ? 'Toggle shading: Atlas ↔ Okabe-Ito Color-Safe (T)'
+              : 'Cycle shading: Atlas → Realistic Tissue → Color-Safe (T)'
+          }
         >
-          {tier === 'free' && shadingMode === 'atlas' ? <Lock size={13} /> : <Palette size={14} />}
+          <Palette size={14} />
           <span className="hide-xs">
             {shadingMode === 'tissue'
               ? 'Tissue'
@@ -160,11 +193,21 @@ export function TopBar({ searchInputRef }: TopBarProps) {
           type="button"
           id="tier-preview-toggle"
           className={`tier-btn ${tier === 'pro' ? 'tier-btn--pro' : ''}`}
-          onClick={() => setTier(tier === 'pro' ? 'free' : 'pro')}
-          title="Toggle Free vs Pro tier preview (Entitlement Gate Spike)"
+          onClick={() => {
+            if (canToggleDemoTier) {
+              setTier(tier === 'pro' ? 'free' : 'pro');
+            } else {
+              openProUpgradeModal('study_suite');
+            }
+          }}
+          title={
+            canToggleDemoTier
+              ? `Toggle Free vs Pro tier preview (${billingProviderLabel})`
+              : `${tier === 'pro' ? 'Manage NeuroAtlas Pro' : 'Upgrade to NeuroAtlas Pro'} (${billingProviderLabel})`
+          }
         >
           <Sparkles size={13} />
-          <span>{tier === 'pro' ? 'Pro' : 'Free'}</span>
+          <span>{tier === 'pro' ? 'Pro' : canToggleDemoTier ? 'Free' : 'Upgrade'}</span>
         </button>
       </div>
     </header>

@@ -16,4 +16,60 @@ export default defineConfig({
     strictPort: true,
     allowedHosts: true,
   },
+  build: {
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          includeDependenciesRecursively: false,
+          groups: [
+            {
+              name: 'vendor-react',
+              test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/,
+              priority: 40,
+            },
+            {
+              name: 'vendor-meshopt',
+              test: /node_modules[\\/]meshoptimizer[\\/]/,
+              priority: 38,
+            },
+            {
+              name: 'vendor-three-loaders',
+              test: /node_modules[\\/](three[\\/]examples|three-stdlib)[\\/]/,
+              priority: 36,
+            },
+            {
+              name: 'vendor-three-core',
+              test: /node_modules[\\/]three[\\/]build[\\/]three\.core\.js/,
+              priority: 34,
+            },
+            {
+              name: 'vendor-three-render',
+              test: /node_modules[\\/]three[\\/]/,
+              priority: 32,
+            },
+            {
+              name: 'vendor-r3f',
+              test: /node_modules[\\/](@react-three|react-reconciler|zustand|its-fine|react-use-measure|suspend-react|use-sync-external-store)[\\/]/,
+              priority: 25,
+            },
+            {
+              name: 'vendor-ui',
+              test: /node_modules[\\/](lucide-react|idb)[\\/]/,
+              priority: 20,
+            },
+            {
+              name: 'atlas-data',
+              test: /src[\\/]data[\\/]/,
+              priority: 15,
+            },
+            {
+              name: 'vendor-misc',
+              test: /node_modules[\\/](?!@capacitor[\\/])/,
+              priority: 10,
+            },
+          ],
+        },
+      },
+    },
+  },
 });
