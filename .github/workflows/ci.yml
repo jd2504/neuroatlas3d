@@ -1,0 +1,196 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality-and-build:
+    name: Lint, Test, Build & License Audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint (0 warnings, 0 errors)
+        run: npm run lint -- --deny-warnings
+
+      - name: Run unit tests
+        run: npm test
+
+      - name: Production build (0 warnings, 0 errors, chunks <= 500 kB)
+        shell: bash
+        run: |
+          set -euo pipefail
+          BUILD_LOG="$(mktemp)"
+          trap 'rm -f "$BUILD_LOG"' EXIT
+
+          npm run build 2>&1 | tee "$BUILD_LOG"
+
+          CLEAN_LOG="$(sed -E $'s/\x1B\\[[0-9;]*[A-Za-z]//g' "$BUILD_LOG")"
+          WARN_REGEX='(^|[[:space:]])\(!\)|Some chunks are larger than|\[plugin builtin:vite-reporter\]|\[CIRCULAR_DEPENDENCY\]|Circular chunk|Circular dependency'
+          if printf '%s\n' "$CLEAN_LOG" | grep -Eq "$WARN_REGEX"; then
+            echo "::error::Vite production build emitted warnings; zero warnings are required."
+            printf '%s\n' "$CLEAN_LOG" | grep -En "$WARN_REGEX" || true
+            exit 1
+          fi
+
+          node --input-type=module - <<'EOF'
+          import fs from 'node:fs';
+          import path from 'node:path';
+
+          const assetsDir = path.resolve('dist/assets');
+          const jsFiles = fs.readdirSync(assetsDir).filter((f) => f.endsWith('.js'));
+          if (jsFiles.length === 0) {
+            console.error('No JS bundles emitted in dist/assets');
+            process.exit(1);
+          }
+          const oversized = [];
+          for (const file of jsFiles) {
+            const bytes = fs.statSync(path.join(assetsDir, file)).size;
+            if (bytes > 500_000) oversized.push(`${file} (${(bytes / 1000).toFixed(2)} kB)`);
+          }
+          if (oversized.length > 0) {
+            console.error('Oversized JS chunks (>500 kB):', oversized.join(', '));
+            process.exit(1);
+          }
+          console.log(`Verified ${jsFiles.length} JS chunks, all <= 500 kB.`);
+          EOF
+
+      - name: Typecheck asset pipeline scripts
+        run: npm run typecheck:pipeline
+
+      - name: Audit runtime dependency licenses (permissive only)
+        run: |
+          node --input-type=module - <<'EOF'
+          import fs from 'node:fs';
+          import path from 'node:path';
+
+          const ALLOWED_PERMISSIVE = new Set([
+            'MIT', 'MIT-0', 'ISC', 'Apache-2.0', 'BSD-2-Clause', 'BSD-3-Clause',
+            'BSD-3-Clause-Clear', '0BSD', 'CC0-1.0', 'Unlicense', 'BlueOak-1.0.0',
+            'Zlib', 'Python-2.0', 'CC-BY-4.0', 'CC-BY-3.0', 'WTFPL', 'PSF-2.0',
+          ]);
+
+          function isPermissiveSpdx(expr) {
+            if (typeof expr !== 'string' || !expr.trim()) return false;
+            const tokens = expr.match(/\(|\)|\bAND\b|\bOR\b|\bWITH\b|[A-Za-z0-9.\-+]+/g);
+            if (!tokens || tokens.length === 0) return false;
+            if (expr.replace(/\(|\)|\bAND\b|\bOR\b|\bWITH\b|[A-Za-z0-9.\-+]+|\s+/g, '') !== '') return false;
+            let i = 0;
+            const parseOr = () => {
+              let val = parseAnd();
+              while (tokens[i] === 'OR') { i++; const rhs = parseAnd(); val = val || rhs; }
+              return val;
+            };
+            const parseAnd = () => {
+              let val = parseFactor();
+              while (tokens[i] === 'AND') { i++; const rhs = parseFactor(); val = val && rhs; }
+              return val;
+            };
+            const parseFactor = () => {
+              if (tokens[i] === '(') {
+                i++;
+                const val = parseOr();
+                if (tokens[i] !== ')') throw new Error('Unbalanced parens');
+                i++;
+                return val;
+              }
+              const id = tokens[i++];
+              if (!id || id === ')' || id === 'AND' || id === 'OR' || id === 'WITH') {
+                throw new Error(`Unexpected token: ${id}`);
+              }
+              if (tokens[i] === 'WITH') {
+                i++;
+                if (!tokens[i++]) throw new Error('Missing exception');
+              }
+              return ALLOWED_PERMISSIVE.has(id);
+            };
+            try {
+              const ok = parseOr();
+              return i === tokens.length && ok;
+            } catch {
+              return false;
+            }
+          }
+
+          function inspectLicenseFile(pkgPath) {
+            const dir = path.resolve(pkgPath);
+            if (!fs.existsSync(dir)) return null;
+            const candidate = fs.readdirSync(dir).find((f) => /^licen[cs]e(\.(md|txt))?$/i.test(f));
+            if (!candidate) return null;
+            const text = fs.readFileSync(path.join(dir, candidate), 'utf8');
+            if (/GNU (General|Lesser|Affero)|Mozilla Public License|ShareAlike|CC-BY-SA/i.test(text)) {
+              return { ok: false, detected: `copyleft text in ${candidate}` };
+            }
+            if (/Permission is hereby granted, free of charge/i.test(text) && /without restriction/i.test(text)) {
+              return { ok: true, detected: `MIT (verified from ${candidate})` };
+            }
+            if (/Permission to use, copy, modify, and\/or distribute this software/i.test(text)) {
+              return { ok: true, detected: `ISC (verified from ${candidate})` };
+            }
+            if (/Redistribution and use in source and binary forms/i.test(text)) {
+              return { ok: true, detected: `BSD (verified from ${candidate})` };
+            }
+            if (/Apache License\s*,?\s*Version 2\.0/i.test(text)) {
+              return { ok: true, detected: `Apache-2.0 (verified from ${candidate})` };
+            }
+            return { ok: false, detected: `unrecognized license text in ${candidate}` };
+          }
+
+          const lock = JSON.parse(fs.readFileSync('package-lock.json', 'utf8'));
+          const failures = [];
+          const fileVerified = [];
+          let runtimeCount = 0;
+
+          for (const [pkgPath, meta] of Object.entries(lock.packages ?? {})) {
+            if (!pkgPath || meta.dev || meta.devOptional) continue;
+            runtimeCount++;
+            if (typeof meta.license === 'string' && meta.license.trim()) {
+              if (!isPermissiveSpdx(meta.license)) {
+                failures.push(`${pkgPath}@${meta.version}: disallowed license "${meta.license}"`);
+              }
+            } else {
+              const fileRes = inspectLicenseFile(pkgPath);
+              if (fileRes?.ok) {
+                fileVerified.push(`${pkgPath}@${meta.version}: ${fileRes.detected}`);
+              } else {
+                failures.push(`${pkgPath}@${meta.version}: missing package-lock license (${fileRes ? fileRes.detected : 'no LICENSE file'})`);
+              }
+            }
+          }
+
+          if (!fs.existsSync('THIRD_PARTY_LICENSES.md') || fs.statSync('THIRD_PARTY_LICENSES.md').size === 0) {
+            failures.push('THIRD_PARTY_LICENSES.md is missing or empty');
+          }
+
+          if (fileVerified.length > 0) {
+            console.log('Verified via LICENSE file:', fileVerified.join('; '));
+          }
+          if (failures.length > 0) {
+            console.error('License audit failed:\n- ' + failures.join('\n- '));
+            process.exit(1);
+          }
+          console.log(`License audit passed: ${runtimeCount} runtime packages verified commercially permissive.`);
+          EOF

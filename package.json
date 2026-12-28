@@ -7,6 +7,8 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "build:assets": "tsx assets-pipeline/build-packs.ts",
+    "build:preview": "tsx assets-pipeline/build-standalone-preview.ts",
+    "typecheck:pipeline": "tsc --ignoreConfig --noEmit --strict --target es2023 --module esnext --moduleResolution bundler --types node --skipLibCheck --esModuleInterop --resolveJsonModule assets-pipeline/*.ts",
     "cap:sync": "npm run build && cap sync",
     "test": "vitest run",
     "lint": "oxlint",

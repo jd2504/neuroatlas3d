@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { Suspense, lazy, useEffect, useRef } from 'react';
 import { LAYER_LABELS, STRUCTURE_BY_ID } from './data/atlasCatalog';
 import { useAtlasStore } from './store/useAtlasStore';
 import { BrainViewport } from './components/viewport/BrainViewport';
@@ -6,8 +6,14 @@ import { OrientationGizmo } from './components/viewport/OrientationGizmo';
 import { TopBar } from './components/ui/TopBar';
 import { LayerControlBar } from './components/ui/LayerControlBar';
 import { InspectorPanel } from './components/ui/InspectorPanel';
-import { StudyOverlay } from './components/ui/StudyOverlay';
-import { ProGateModal } from './components/ui/ProGateModal';
+
+const loadStudyOverlay = () =>
+  import('./components/ui/StudyOverlay').then((m) => ({ default: m.StudyOverlay }));
+const loadProGateModal = () =>
+  import('./components/ui/ProGateModal').then((m) => ({ default: m.ProGateModal }));
+
+const StudyOverlay = lazy(loadStudyOverlay);
+const ProGateModal = lazy(loadProGateModal);
 
 export function App() {
   const searchInputRef = useRef<HTMLInputElement | null>(null);
@@ -15,6 +21,7 @@ export function App() {
   const hoveredId = useAtlasStore((s) => s.hoveredId);
   const loadingPacks = useAtlasStore((s) => s.loadingPacks);
   const studyOpen = useAtlasStore((s) => s.studyOpen);
+  const proGateFeature = useAtlasStore((s) => s.proGateFeature);
   const hydrateFsrs = useAtlasStore((s) => s.hydrateFsrs);
   const hydrateUserData = useAtlasStore((s) => s.hydrateUserData);
   const cycleLayer = useAtlasStore((s) => s.cycleLayer);
@@ -27,6 +34,38 @@ export function App() {
     void hydrateFsrs();
     void hydrateUserData();
   }, [hydrateFsrs, hydrateUserData]);
+
+  // Low-priority idle prefetch so lazy UI chunks are cached by the PWA SW for offline use
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+
+    const prefetchLazyPanels = () => {
+      if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+      void loadStudyOverlay().catch(() => {});
+      void loadProGateModal().catch(() => {});
+    };
+
+    if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+
+    const idleWindow: {
+      requestIdleCallback?: (cb: () => void, options?: { timeout: number }) => number;
+      cancelIdleCallback?: (handle: number) => void;
+    } = window;
+
+    if (typeof idleWindow.requestIdleCallback === 'function') {
+      const idleId = idleWindow.requestIdleCallback(prefetchLazyPanels, { timeout: 2500 });
+      return () => {
+        if (typeof idleWindow.cancelIdleCallback === 'function') {
+          idleWindow.cancelIdleCallback(idleId);
+        }
+      };
+    }
+
+    const timerId = window.setTimeout(prefetchLazyPanels, 1500);
+    return () => {
+      window.clearTimeout(timerId);
+    };
+  }, []);
 
   // Desktop keyboard shortcuts (ignored when typing in inputs)
   useEffect(() => {
@@ -99,10 +138,28 @@ export function App() {
           <LayerControlBar />
         </section>
 
-        {studyOpen ? <StudyOverlay /> : <InspectorPanel />}
+        {studyOpen ? (
+          <Suspense
+            fallback={
+              <section
+                className="study-panel"
+                aria-label="Loading Study Suite"
+                aria-busy="true"
+              />
+            }
+          >
+            <StudyOverlay />
+          </Suspense>
+        ) : (
+          <InspectorPanel />
+        )}
       </main>
 
-      <ProGateModal />
+      {proGateFeature !== null && (
+        <Suspense fallback={null}>
+          <ProGateModal />
+        </Suspense>
+      )}
     </div>
   );
 }
