@@ -11,6 +11,7 @@ import {
   X,
 } from 'lucide-react';
 import { LAYER_LABELS, SYSTEM_LABELS } from '../../data/atlasCatalog';
+import { triggerLightImpact } from '../../lib/haptics';
 import { useAtlasStore } from '../../store/useAtlasStore';
 import type {
   AnatomicalSystemId,
@@ -22,14 +23,14 @@ import type {
 const PRIMARY_LAYERS: PrimaryLayerId[] = ['cortical', 'midbrain', 'deep'];
 
 const OVERLAY_SYSTEMS: { id: AnatomicalSystemId; note: string }[] = [
-  { id: 'vasculature', note: 'Circle of Willis (lazy pack)' },
-  { id: 'white_matter', note: 'Callosum & CST (lazy pack)' },
-  { id: 'ventricles', note: 'CSF Cavities' },
-  { id: 'limbic', note: 'Hippocampus & Amygdala' },
-  { id: 'basal_ganglia', note: 'Caudate & Lentiform' },
-  { id: 'diencephalon', note: 'Thalamus & Hypothalamus' },
-  { id: 'cranial_nerves', note: 'CN III Roots' },
-  { id: 'brainstem_cerebellum', note: 'Brainstem & Cerebellum' },
+  { id: 'vasculature', note: '16 Circle of Willis & Sinuses' },
+  { id: 'white_matter', note: '16 Callosum, CST & Tracts' },
+  { id: 'ventricles', note: 'Lateral, 3rd & 4th Ventricles' },
+  { id: 'limbic', note: 'Hippocampus, Amygdala, Fornix' },
+  { id: 'basal_ganglia', note: 'Caudate, Putamen, Pallidum, STN' },
+  { id: 'diencephalon', note: 'Thalamus, Hypothalamus, Pituitary' },
+  { id: 'cranial_nerves', note: 'All 12 Cranial Nerves (CN I–XII)' },
+  { id: 'brainstem_cerebellum', note: 'Midbrain, Pons, Medulla, Cerebellum' },
 ];
 
 const SLICE_AXES: { id: SliceAxis; label: string }[] = [
@@ -213,7 +214,10 @@ export function LayerControlBar() {
               type="button"
               id={`layer-btn-${layerId}`}
               className={`layer-pill layer-pill--${mode}`}
-              onClick={() => cycleLayer(layerId)}
+              onClick={() => {
+                void triggerLightImpact();
+                cycleLayer(layerId);
+              }}
               title={`${LAYER_LABELS[layerId]} layer: ${mode} (press ${idx + 1} to cycle Solid → Ghost → Hidden)`}
             >
               {locked ? <Lock size={13} /> : <ModeIcon mode={mode} />}

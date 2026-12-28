@@ -4,6 +4,7 @@ import { useThree, type ThreeEvent } from '@react-three/fiber';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'meshoptimizer';
 import { STRUCTURE_BY_MESH_NODE } from '../../data/atlasCatalog';
+import { triggerSelectionHaptic } from '../../lib/haptics';
 import { useAtlasStore } from '../../store/useAtlasStore';
 import type { AtlasStructure, LayerVisibilityMode, PackId } from '../../types/anatomy';
 
@@ -26,7 +27,7 @@ function ensureMeshoptReady(): Promise<void> {
 /**
  * Fresnel rim + subtle translucent X-Ray shader for Ghost mode.
  * Depth-write disabled with view-angle rim shading eliminates alpha-sorting
- * artifacts on deeply folded cortical gyri/sulci while preserving anatomical landmarks.
+ * artifacts on deeply folded fsaverage5 cortical gyri/sulci while preserving landmarks.
  */
 function createGhostMaterial(colorHex: string): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
@@ -35,7 +36,7 @@ function createGhostMaterial(colorHex: string): THREE.ShaderMaterial {
     side: THREE.FrontSide,
     uniforms: {
       uColor: { value: new THREE.Color(colorHex) },
-      uOpacity: { value: 0.24 },
+      uOpacity: { value: 0.25 },
       uUseClip: { value: 0.0 },
       uClipNormal: { value: new THREE.Vector3(0, 1, 0) },
       uClipConstant: { value: 0.0 },
@@ -66,9 +67,9 @@ function createGhostMaterial(colorHex: string): THREE.ShaderMaterial {
           discard;
         }
         float ndotv = clamp(abs(dot(normalize(vNormalWorld), normalize(vViewDir))), 0.0, 1.0);
-        float fresnel = pow(1.0 - ndotv, 2.35);
-        vec3 rimTint = mix(uColor, vec3(0.75, 0.92, 0.98), 0.55);
-        float alpha = clamp(0.055 + fresnel * uOpacity * 1.9, 0.04, 0.42);
+        float fresnel = pow(1.0 - ndotv, 2.2);
+        vec3 rimTint = mix(uColor, vec3(0.76, 0.92, 0.98), 0.52);
+        float alpha = clamp(0.05 + fresnel * uOpacity * 1.95, 0.035, 0.44);
         gl_FragColor = vec4(rimTint, alpha);
       }
     `,
@@ -93,13 +94,27 @@ interface MaterialBundle {
   ghost: THREE.ShaderMaterial;
 }
 
-function createMaterialBundle(colorHex: string, system: AtlasStructure['system']): MaterialBundle {
+function createMaterialBundle(
+  colorHex: string,
+  structure: AtlasStructure,
+  hasVertexColors: boolean,
+): MaterialBundle {
+  const isCorticalPatch = structure.pack === 'cortex';
   return {
     solid: new THREE.MeshStandardMaterial({
       color: new THREE.Color(colorHex),
-      roughness: system === 'vasculature' ? 0.34 : system === 'ventricles' ? 0.25 : 0.62,
+      vertexColors: hasVertexColors,
+      roughness:
+        structure.system === 'vasculature'
+          ? 0.32
+          : structure.system === 'ventricles'
+            ? 0.24
+            : isCorticalPatch
+              ? 0.56
+              : 0.62,
       metalness: 0.04,
-      side: THREE.FrontSide,
+      // DoubleSide on cortical parcellation shells prevents open-back artifacts during 3D slicing
+      side: isCorticalPatch ? THREE.DoubleSide : THREE.FrontSide,
     }),
     stencilBack: new THREE.MeshBasicMaterial({
       colorWrite: false,
@@ -143,9 +158,10 @@ function SingleAnatomyMesh({
   const { invalidate } = useThree();
 
   const baseColor = shadingMode === 'tissue' ? structure.tissueColor : structure.atlasColor;
+  const hasVertexColors = Boolean(geometry.attributes.color);
 
   const [materials] = useState<MaterialBundle>(() =>
-    createMaterialBundle(baseColor, structure.system),
+    createMaterialBundle(baseColor, structure, hasVertexColors),
   );
   const matsRef = useRef<MaterialBundle>(materials);
 
@@ -154,10 +170,10 @@ function SingleAnatomyMesh({
     bundle.solid.color.set(baseColor);
     if (isStudyPinned) {
       bundle.solid.emissive.set('#2dd4bf');
-      bundle.solid.emissiveIntensity = 0.55;
+      bundle.solid.emissiveIntensity = 0.52;
     } else if (isSelected) {
       bundle.solid.emissive.set('#38bdf8');
-      bundle.solid.emissiveIntensity = 0.38;
+      bundle.solid.emissiveIntensity = 0.36;
     } else if (isHovered) {
       bundle.solid.emissive.set('#94a3b8');
       bundle.solid.emissiveIntensity = 0.16;
@@ -200,7 +216,6 @@ function SingleAnatomyMesh({
         geometry={geometry}
         material={materials.ghost}
         renderOrder={10}
-        // Pass-through raycasting: ghosted meshes never block taps to underlying opaque structures
         raycast={noopRaycast}
       />
     );
@@ -208,11 +223,13 @@ function SingleAnatomyMesh({
 
   const handleClick = (e: ThreeEvent<MouseEvent>) => {
     e.stopPropagation();
+    void triggerSelectionHaptic();
     selectStructure(structure.id);
   };
 
   const handleDoubleClick = (e: ThreeEvent<MouseEvent>) => {
     e.stopPropagation();
+    void triggerSelectionHaptic();
     selectStructure(structure.id);
     focusStructure(structure.id);
   };
@@ -231,6 +248,9 @@ function SingleAnatomyMesh({
     }
   };
 
+  // Watertight deep/brainstem/tract/vessel packs get solid stencil cross-section caps when sliced
+  const useStencilCap = Boolean(clipPlane) && structure.pack !== 'cortex';
+
   return (
     <group>
       <mesh
@@ -244,7 +264,7 @@ function SingleAnatomyMesh({
         onPointerOver={handlePointerOver}
         onPointerOut={handlePointerOut}
       />
-      {clipPlane && (
+      {useStencilCap && (
         <>
           <mesh
             geometry={geometry}
@@ -285,6 +305,7 @@ export function BrainPackMesh({ packId, fileUrl, clipPlane }: BrainPackMeshProps
   const studyOpen = useAtlasStore((s) => s.studyOpen);
   const studyMode = useAtlasStore((s) => s.studyMode);
   const studyTargetId = useAtlasStore((s) => s.studyTargetId);
+  const setPackLoading = useAtlasStore((s) => s.setPackLoading);
   const markPackLoaded = useAtlasStore((s) => s.markPackLoaded);
 
   useEffect(() => {
@@ -296,6 +317,7 @@ export function BrainPackMesh({ packId, fileUrl, clipPlane }: BrainPackMeshProps
     }
 
     let cancelled = false;
+    setPackLoading(packId, true);
     (async () => {
       await ensureMeshoptReady();
       if (cancelled) return;
@@ -305,7 +327,6 @@ export function BrainPackMesh({ packId, fileUrl, clipPlane }: BrainPackMeshProps
         fileUrl,
         (gltf) => {
           if (cancelled || !mountedRef.current) return;
-          // Apply node matrixWorld so KHR_mesh_quantization scale & translation restore true MNI coordinates
           gltf.scene.updateMatrixWorld(true);
           const loaded: LoadedMeshEntry[] = [];
           gltf.scene.traverse((obj) => {
@@ -315,7 +336,9 @@ export function BrainPackMesh({ packId, fileUrl, clipPlane }: BrainPackMeshProps
               if (struct) {
                 const worldGeo = mesh.geometry.clone();
                 worldGeo.applyMatrix4(mesh.matrixWorld);
-                worldGeo.computeVertexNormals();
+                if (!worldGeo.attributes.normal) {
+                  worldGeo.computeVertexNormals();
+                }
                 worldGeo.computeBoundingSphere();
                 loaded.push({
                   nodeName: mesh.name,
@@ -333,6 +356,7 @@ export function BrainPackMesh({ packId, fileUrl, clipPlane }: BrainPackMeshProps
         undefined,
         (err) => {
           console.error(`Failed to load pack ${packId}:`, err);
+          setPackLoading(packId, false);
         },
       );
     })();
@@ -341,7 +365,7 @@ export function BrainPackMesh({ packId, fileUrl, clipPlane }: BrainPackMeshProps
       cancelled = true;
       mountedRef.current = false;
     };
-  }, [packId, fileUrl, markPackLoaded, invalidate]);
+  }, [packId, fileUrl, setPackLoading, markPackLoaded, invalidate]);
 
   return (
     <group name={`pack_${packId}`}>

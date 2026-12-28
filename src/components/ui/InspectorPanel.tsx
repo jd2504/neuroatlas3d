@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
   Activity,
   ChevronDown,
@@ -19,11 +19,15 @@ import {
   SYSTEM_LABELS,
 } from '../../data/atlasCatalog';
 import { useAtlasStore } from '../../store/useAtlasStore';
-import type { PrimaryLayerId } from '../../types/anatomy';
+import type { AnatomicalSystemId, PrimaryLayerId } from '../../types/anatomy';
+
+type SheetDetent = 'peek' | 'half' | 'full';
 
 export function InspectorPanel() {
-  const [mobileExpanded, setMobileExpanded] = useState(false);
+  const [detent, setDetent] = useState<SheetDetent>('half');
   const [browseLayer, setBrowseLayer] = useState<PrimaryLayerId>('cortical');
+  const [browseSystem, setBrowseSystem] = useState<AnatomicalSystemId | 'all'>('all');
+  const dragStartY = useRef<number | null>(null);
 
   const selectedId = useAtlasStore((s) => s.selectedId);
   const isolatedId = useAtlasStore((s) => s.isolatedId);
@@ -36,18 +40,63 @@ export function InspectorPanel() {
   const openStudy = useAtlasStore((s) => s.openStudy);
 
   const structure = selectedId ? STRUCTURE_BY_ID[selectedId] : null;
-  const browseList = ATLAS_STRUCTURES.filter((s) => s.layer === browseLayer);
+
+  const layerStructures = useMemo(
+    () => ATLAS_STRUCTURES.filter((s) => s.layer === browseLayer),
+    [browseLayer],
+  );
+
+  const availableSystems = useMemo(() => {
+    const uniq = new Set<AnatomicalSystemId>();
+    for (const s of layerStructures) uniq.add(s.system);
+    return [...uniq];
+  }, [layerStructures]);
+
+  const browseList = useMemo(() => {
+    if (browseSystem === 'all') return layerStructures;
+    return layerStructures.filter((s) => s.system === browseSystem);
+  }, [layerStructures, browseSystem]);
+
+  const handleGrabPointerDown = (e: React.PointerEvent) => {
+    dragStartY.current = e.clientY;
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+  };
+
+  const handleGrabPointerUp = (e: React.PointerEvent) => {
+    if (dragStartY.current === null) return;
+    const dy = e.clientY - dragStartY.current;
+    dragStartY.current = null;
+    if (dy < -36) {
+      setDetent((d) => (d === 'peek' ? 'half' : 'full'));
+    } else if (dy > 36) {
+      setDetent((d) => (d === 'full' ? 'half' : 'peek'));
+    }
+  };
+
+  const cycleDetent = () => {
+    setDetent((d) => (d === 'full' ? 'half' : 'full'));
+  };
 
   return (
     <aside
       id="inspector-panel"
-      className={`inspector-panel ${structure ? 'inspector-panel--has-selection' : ''} ${
-        mobileExpanded ? 'inspector-panel--expanded' : ''
-      }`}
+      className={`inspector-panel ${structure ? 'inspector-panel--has-selection' : ''} inspector-panel--detent-${detent}`}
       aria-label="Anatomical Structure Inspector"
     >
       {structure ? (
         <div className="inspector-content">
+          <div
+            className="sheet-grab-bar show-mobile-only"
+            onPointerDown={handleGrabPointerDown}
+            onPointerUp={handleGrabPointerUp}
+            onClick={cycleDetent}
+            role="button"
+            tabIndex={0}
+            aria-label="Drag or tap to resize inspector sheet"
+          >
+            <span className="sheet-grab-pill" />
+          </div>
+
           <div className="inspector-header">
             <div className="inspector-title-group">
               <div className="inspector-breadcrumb">
@@ -70,10 +119,10 @@ export function InspectorPanel() {
               <button
                 type="button"
                 className="icon-clear-btn show-mobile-only"
-                aria-label={mobileExpanded ? 'Collapse sheet' : 'Expand sheet'}
-                onClick={() => setMobileExpanded((v) => !v)}
+                aria-label={detent === 'full' ? 'Collapse sheet' : 'Expand sheet'}
+                onClick={cycleDetent}
               >
-                {mobileExpanded ? <ChevronDown size={16} /> : <ChevronUp size={16} />}
+                {detent === 'full' ? <ChevronDown size={16} /> : <ChevronUp size={16} />}
               </button>
               <button
                 type="button"
@@ -82,7 +131,7 @@ export function InspectorPanel() {
                 aria-label="Close inspector"
                 onClick={() => {
                   selectStructure(null);
-                  setMobileExpanded(false);
+                  setDetent('half');
                 }}
               >
                 <X size={16} />
@@ -166,7 +215,10 @@ export function InspectorPanel() {
       ) : (
         <div className="inspector-browser">
           <div className="browser-header">
-            <h2 className="browser-title">Anatomical Index</h2>
+            <div className="browser-title-row">
+              <h2 className="browser-title">Anatomical Index</h2>
+              <span className="browser-count">{browseList.length} shown</span>
+            </div>
             <p className="browser-subtitle">
               Tap any structure on the 3D brain—or pick one below to auto-reveal and focus.
             </p>
@@ -180,12 +232,37 @@ export function InspectorPanel() {
                 role="tab"
                 aria-selected={browseLayer === layerId}
                 className={`browser-tab ${browseLayer === layerId ? 'browser-tab--active' : ''}`}
-                onClick={() => setBrowseLayer(layerId)}
+                onClick={() => {
+                  setBrowseLayer(layerId);
+                  setBrowseSystem('all');
+                }}
               >
                 {LAYER_LABELS[layerId]}
               </button>
             ))}
           </div>
+
+          {availableSystems.length > 1 && (
+            <div className="browser-system-chips">
+              <button
+                type="button"
+                className={`mini-chip ${browseSystem === 'all' ? 'mini-chip--on' : ''}`}
+                onClick={() => setBrowseSystem('all')}
+              >
+                All
+              </button>
+              {availableSystems.map((sysId) => (
+                <button
+                  key={sysId}
+                  type="button"
+                  className={`mini-chip ${browseSystem === sysId ? 'mini-chip--on' : ''}`}
+                  onClick={() => setBrowseSystem(sysId)}
+                >
+                  {SYSTEM_LABELS[sysId]}
+                </button>
+              ))}
+            </div>
+          )}
 
           <div className="browser-list">
             {browseList.map((item) => (

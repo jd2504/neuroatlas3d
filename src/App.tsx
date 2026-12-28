@@ -13,6 +13,7 @@ export function App() {
   const searchInputRef = useRef<HTMLInputElement | null>(null);
 
   const hoveredId = useAtlasStore((s) => s.hoveredId);
+  const loadingPacks = useAtlasStore((s) => s.loadingPacks);
   const studyOpen = useAtlasStore((s) => s.studyOpen);
   const hydrateFsrs = useAtlasStore((s) => s.hydrateFsrs);
   const cycleLayer = useAtlasStore((s) => s.cycleLayer);
@@ -63,6 +64,9 @@ export function App() {
   }, [cycleLayer, toggleShadingMode, resetView, selectStructure, closeProGate]);
 
   const hoveredStructure = hoveredId ? STRUCTURE_BY_ID[hoveredId] : null;
+  const activeLoading = Object.entries(loadingPacks)
+    .filter(([, isLoading]) => isLoading)
+    .map(([id]) => id);
 
   return (
     <div className="app-shell">
@@ -71,6 +75,12 @@ export function App() {
       <main className="workspace-body">
         <section className="viewport-stage" aria-label="3D Neuroanatomy Workspace">
           <BrainViewport />
+
+          {activeLoading.length > 0 && (
+            <div className="pack-loading-hud" role="status" aria-live="polite">
+              Loading 3D pack: <code>{activeLoading.join(', ')}</code>…
+            </div>
+          )}
 
           {hoveredStructure && (
             <div className="hover-hud" role="status" aria-live="polite">

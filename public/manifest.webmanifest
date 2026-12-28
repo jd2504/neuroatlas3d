@@ -1,0 +1,10 @@
+{
+  "name": "NeuroAtlas 3D",
+  "short_name": "NeuroAtlas",
+  "description": "Interactive 3D neuroanatomy atlas for medical, nursing, and neuroscience students.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0a0e14",
+  "theme_color": "#0a0e14",
+  "orientation": "any"
+}
