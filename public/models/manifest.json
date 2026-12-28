@@ -1,0 +1,97 @@
+{
+  "schemaVersion": "1.0.0",
+  "coordinateSpace": "MNI152_RAS_NORMALIZED",
+  "generatedAt": "2026-12-27T21:20:56.007Z",
+  "packs": [
+    {
+      "id": "cortex",
+      "label": "Cortical Lobes",
+      "file": "/models/cortex.glb",
+      "primaryLayer": "cortical",
+      "isOverlay": false,
+      "meshNodes": [
+        "L_cortex_frontal",
+        "L_cortex_parietal",
+        "L_cortex_temporal",
+        "L_cortex_occipital",
+        "L_cortex_insula",
+        "R_cortex_frontal",
+        "R_cortex_parietal",
+        "R_cortex_temporal",
+        "R_cortex_occipital",
+        "R_cortex_insula"
+      ],
+      "triangleCount": 26816,
+      "byteSize": 187868,
+      "compressed": true
+    },
+    {
+      "id": "midbrain_brainstem",
+      "label": "Midbrain, Brainstem & Cerebellum",
+      "file": "/models/midbrain_brainstem.glb",
+      "primaryLayer": "midbrain",
+      "isOverlay": false,
+      "meshNodes": [
+        "M_midbrain_tegmentum",
+        "M_midbrain_tectum",
+        "M_midbrain_substantia_nigra",
+        "M_brainstem_pons",
+        "M_brainstem_medulla",
+        "M_cerebellum",
+        "M_cranial_nerves_oculomotor"
+      ],
+      "triangleCount": 16284,
+      "byteSize": 339116,
+      "compressed": true
+    },
+    {
+      "id": "deep_nuclei",
+      "label": "Deep Subcortical Nuclei",
+      "file": "/models/deep_nuclei.glb",
+      "primaryLayer": "deep",
+      "isOverlay": false,
+      "meshNodes": [
+        "L_deep_thalamus",
+        "R_deep_thalamus",
+        "M_deep_hypothalamus_pituitary",
+        "L_deep_hippocampus",
+        "R_deep_hippocampus",
+        "L_deep_amygdala",
+        "R_deep_amygdala",
+        "L_deep_caudate",
+        "L_deep_lentiform",
+        "M_deep_ventricles"
+      ],
+      "triangleCount": 18664,
+      "byteSize": 274256,
+      "compressed": true
+    },
+    {
+      "id": "white_matter",
+      "label": "White Matter Tracts",
+      "file": "/models/white_matter.glb",
+      "primaryLayer": "deep",
+      "isOverlay": true,
+      "meshNodes": [
+        "M_wm_corpus_callosum",
+        "L_wm_corticospinal"
+      ],
+      "triangleCount": 8016,
+      "byteSize": 181924,
+      "compressed": true
+    },
+    {
+      "id": "vasculature",
+      "label": "Cerebral Vasculature",
+      "file": "/models/vasculature.glb",
+      "primaryLayer": "deep",
+      "isOverlay": true,
+      "meshNodes": [
+        "M_vasc_circle_of_willis"
+      ],
+      "triangleCount": 5964,
+      "byteSize": 131360,
+      "compressed": true
+    }
+  ]
+}
