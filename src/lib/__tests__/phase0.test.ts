@@ -1,19 +1,25 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { ATLAS_STRUCTURES, STRUCTURE_BY_ID } from '../../data/atlasCatalog';
+import {
+  ATLAS_STRUCTURES,
+  STRUCTURE_BY_ID,
+  searchAtlasStructures,
+} from '../../data/atlasCatalog';
 import { hasFeatureAccess } from '../entitlements';
 import { createInitialCard, scheduleFsrsCard } from '../fsrs';
 import { evaluateAnatomyAnswer, generateSmartDistractors } from '../fuzzyMatch';
 import type { AtlasManifest } from '../../types/anatomy';
 
-describe('Modular GLB Manifest & Atlas Catalog Integrity', () => {
-  it('matches every catalog structure meshNode 1:1 with manifest.json and generated GLB files', () => {
+describe('Phase 1 Clinical Atlas & Modular GLB Manifest Integrity', () => {
+  it('contains 150+ structures matched 1:1 with manifest.json and compressed GLB packs', () => {
     const manifestPath = path.resolve(process.cwd(), 'public/models/manifest.json');
     expect(fs.existsSync(manifestPath)).toBe(true);
 
     const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf-8')) as AtlasManifest;
+    expect(manifest.schemaVersion).toBe('2.0.0');
     expect(manifest.packs).toHaveLength(5);
+    expect(ATLAS_STRUCTURES.length).toBeGreaterThanOrEqual(150);
 
     const manifestNodes = new Set<string>();
     for (const pack of manifest.packs) {
@@ -26,8 +32,34 @@ describe('Modular GLB Manifest & Atlas Catalog Integrity', () => {
 
     for (const structure of ATLAS_STRUCTURES) {
       expect(manifestNodes.has(structure.meshNode)).toBe(true);
+      expect(structure.function.length).toBeGreaterThan(15);
+      expect(structure.bloodSupply.length).toBeGreaterThan(10);
+      expect(structure.clinicalCorrelates.length).toBeGreaterThan(15);
     }
     expect(manifestNodes.size).toBe(ATLAS_STRUCTURES.length);
+  });
+
+  it('includes all 68 Desikan-Killiany cortical gyri and all 12 Cranial Nerves (CN I–XII)', () => {
+    const cortical = ATLAS_STRUCTURES.filter((s) => s.pack === 'cortex');
+    const cranialNerves = ATLAS_STRUCTURES.filter((s) => s.system === 'cranial_nerves');
+    expect(cortical).toHaveLength(68);
+    expect(cranialNerves).toHaveLength(12);
+  });
+});
+
+describe('Ranked Clinical Syndrome & Synonym Search', () => {
+  it('surfaces exact anatomical names, Brodmann synonyms, and classic lesion syndromes', () => {
+    const broca = searchAtlasStructures('Broca');
+    expect(broca[0].structure.id).toBe('L_ctx_parsopercularis');
+
+    const weber = searchAtlasStructures('Weber');
+    expect(weber.some((r) => r.structure.id === 'L_mb_peduncle')).toBe(true);
+
+    const wallenberg = searchAtlasStructures('Wallenberg');
+    expect(wallenberg[0].structure.id).toBe('M_bs_medulla_dorsal');
+
+    const hemiballismus = searchAtlasStructures('hemiballismus');
+    expect(hemiballismus[0].structure.id).toBe('M_deep_subthalamic');
   });
 });
 
@@ -50,7 +82,7 @@ describe('FSRS Spaced Repetition Scheduler', () => {
   it('grows stability across consecutive Good reviews and shrinks on lapse', () => {
     const day = 24 * 60 * 60 * 1000;
     const t0 = 1_700_000_000_000;
-    const c1 = scheduleFsrsCard(createInitialCard('M_brainstem_pons', t0), 3, t0);
+    const c1 = scheduleFsrsCard(createInitialCard('M_bs_pons_ventral', t0), 3, t0);
     const c2 = scheduleFsrsCard(c1, 3, t0 + 3 * day);
     const c3 = scheduleFsrsCard(c2, 1, t0 + 8 * day);
 
@@ -63,7 +95,7 @@ describe('FSRS Spaced Repetition Scheduler', () => {
 describe('Anatomical Fuzzy Answer Matching & Smart Distractors', () => {
   it('accepts exact names, synonyms, laterality omission, and minor typos', () => {
     const hippo = STRUCTURE_BY_ID['L_deep_hippocampus'];
-    const insula = STRUCTURE_BY_ID['L_cortex_insula'];
+    const insula = STRUCTURE_BY_ID['L_ctx_insula'];
 
     expect(evaluateAnatomyAnswer('Hippocampus', hippo).isCorrect).toBe(true);
     expect(evaluateAnatomyAnswer('Hippocamous', hippo).isCorrect).toBe(true);

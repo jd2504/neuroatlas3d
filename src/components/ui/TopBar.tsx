@@ -9,7 +9,12 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
-import { ATLAS_STRUCTURES, LAYER_LABELS, SYSTEM_LABELS } from '../../data/atlasCatalog';
+import {
+  ATLAS_STRUCTURES,
+  LAYER_LABELS,
+  SYSTEM_LABELS,
+  searchAtlasStructures,
+} from '../../data/atlasCatalog';
 import { useAtlasStore } from '../../store/useAtlasStore';
 
 interface TopBarProps {
@@ -32,18 +37,7 @@ export function TopBar({ searchInputRef }: TopBarProps) {
   const tier = useAtlasStore((s) => s.tier);
   const setTier = useAtlasStore((s) => s.setTier);
 
-  const results = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return [];
-    return ATLAS_STRUCTURES.filter((s) => {
-      return (
-        s.name.toLowerCase().includes(q) ||
-        s.synonyms.some((syn) => syn.toLowerCase().includes(q)) ||
-        s.clinicalCorrelates.toLowerCase().includes(q) ||
-        SYSTEM_LABELS[s.system].toLowerCase().includes(q)
-      );
-    }).slice(0, 8);
-  }, [query]);
+  const results = useMemo(() => searchAtlasStructures(query, 10), [query]);
 
   return (
     <header className="top-bar">
@@ -53,7 +47,9 @@ export function TopBar({ searchInputRef }: TopBarProps) {
         </div>
         <div className="brand-text">
           <h1 className="brand-title">NeuroAtlas 3D</h1>
-          <span className="brand-subtitle">Phase 0 Clinical Explorer</span>
+          <span className="brand-subtitle">
+            {ATLAS_STRUCTURES.length} Clinical Structures · MNI152
+          </span>
         </div>
       </div>
 
@@ -65,7 +61,7 @@ export function TopBar({ searchInputRef }: TopBarProps) {
             id="structure-search-input"
             type="search"
             value={query}
-            placeholder="Search structures, tracts, syndromes… (/)"
+            placeholder="Search gyri, CN I–XII, Weber, Broca, Wallenberg… (/)"
             aria-label="Search anatomical structures"
             onFocus={() => setSearchFocused(true)}
             onBlur={() => setTimeout(() => setSearchFocused(false), 160)}
@@ -86,9 +82,9 @@ export function TopBar({ searchInputRef }: TopBarProps) {
         {searchFocused && query.trim().length > 0 && (
           <div className="search-dropdown" role="listbox" aria-label="Search results">
             {results.length === 0 ? (
-              <div className="search-empty">No matching structures found.</div>
+              <div className="search-empty">No matching structures or syndromes found.</div>
             ) : (
-              results.map((item) => (
+              results.map(({ structure: item, matchReason }) => (
                 <button
                   key={item.id}
                   type="button"
@@ -108,6 +104,7 @@ export function TopBar({ searchInputRef }: TopBarProps) {
                     <span className="search-result-name">{item.name}</span>
                     <span className="search-result-meta">
                       {LAYER_LABELS[item.layer]} · {SYSTEM_LABELS[item.system]}
+                      {matchReason ? ` · ${matchReason}` : ''}
                     </span>
                   </span>
                 </button>

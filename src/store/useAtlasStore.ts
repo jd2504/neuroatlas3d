@@ -46,7 +46,9 @@ export interface AtlasStoreState {
   // Manifest & lazy pack telemetry
   manifest: AtlasManifest | null;
   loadedPacks: Partial<Record<PackId, boolean>>;
+  loadingPacks: Partial<Record<PackId, boolean>>;
   setManifest: (manifest: AtlasManifest) => void;
+  setPackLoading: (packId: PackId, loading: boolean) => void;
   markPackLoaded: (packId: PackId) => void;
 
   // Freemium Entitlements (Pro enabled by default in Phase 0 spike; toggleable to test Free tier)
@@ -165,9 +167,15 @@ function pickNextStudyStructure(
 export const useAtlasStore = create<AtlasStoreState>((set, get) => ({
   manifest: null,
   loadedPacks: {},
+  loadingPacks: {},
   setManifest: (manifest) => set({ manifest }),
+  setPackLoading: (packId, loading) =>
+    set((s) => ({ loadingPacks: { ...s.loadingPacks, [packId]: loading } })),
   markPackLoaded: (packId) =>
-    set((s) => ({ loadedPacks: { ...s.loadedPacks, [packId]: true } })),
+    set((s) => ({
+      loadedPacks: { ...s.loadedPacks, [packId]: true },
+      loadingPacks: { ...s.loadingPacks, [packId]: false },
+    })),
 
   tier: 'pro',
   proGateFeature: null,
