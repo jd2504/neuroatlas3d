@@ -21,6 +21,7 @@ import {
 } from '../../data/atlasCatalog';
 import { createInitialCard, formatIntervalPreview } from '../../lib/fsrs';
 import { evaluateAnatomyAnswer, generateSmartDistractors } from '../../lib/fuzzyMatch';
+import { SCHEMATIC_NOTE, isSchematic } from '../../data/geometrySource';
 import { MASTERY_STREAK, isQuestionOpen, summarizeMastery } from '../../lib/studyLogic';
 import { useAtlasStore } from '../../store/useAtlasStore';
 import type { FsrsRating, PrimaryLayerId, StudyMode } from '../../types/anatomy';
@@ -462,6 +463,12 @@ export function StudyOverlay() {
               </div>
             )}
           </div>
+        )}
+
+        {!questionOpen && isSchematic(target) && (
+          <p className="schematic-note">
+            <span className="schematic-tag">Schematic</span> {SCHEMATIC_NOTE}
+          </p>
         )}
 
         {studyFeedback && (

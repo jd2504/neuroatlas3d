@@ -1,7 +1,7 @@
 import type { AtlasStructure, SliceAxis } from '../types/anatomy';
 
 /**
- * Converts normalized scene sliceOffset into authentic MNI152 stereotactic millimeters.
+ * Converts normalized scene sliceOffset into approximate MNI millimeters (the cortex is fsaverage/MNI305, other shapes were placed in MNI152).
  * Scene mapping from assets-pipeline/gifti.ts:
  *   x_gl = -x_mni / 100   (scene +X is patient left)
  *   y_gl = (z_mni - 10) / 100

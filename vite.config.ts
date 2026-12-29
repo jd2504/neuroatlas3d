@@ -1,9 +1,27 @@
+import path from 'node:path';
 import react from '@vitejs/plugin-react';
-import { defineConfig } from 'vite';
+import { type Plugin, defineConfig } from 'vite';
+import { writePrecache } from './assets-pipeline/pwa-precache.ts';
+
+function pwaPrecache(): Plugin {
+  let root = '';
+  let outDir = '';
+  return {
+    name: 'pwa-precache',
+    apply: 'build',
+    configResolved(config) {
+      root = config.root;
+      outDir = path.resolve(config.root, config.build.outDir);
+    },
+    writeBundle() {
+      writePrecache(outDir, path.resolve(root, 'src/data/generatedModelVersion.json'));
+    },
+  };
+}
 
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), pwaPrecache()],
   server: {
     host: true,
     port: 5173,

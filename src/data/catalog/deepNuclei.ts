@@ -110,7 +110,7 @@ const RAW_DEEP_NUCLEI: RawEntry[] = [
     atlasColor: '#3a7fa0',
     tissueColor: '#bfb0a6',
     summary: 'Medial pale wedge of the left lentiform nucleus split into external (GPe) and internal (GPi) GABAergic output segments.',
-    function: 'GPi provides tonic inhibitory brake on VA/VL thalamus; direct pathway disinhibits GPi to release movement.',
+    function: 'GPi tonically inhibits the VA/VL thalamus; the direct pathway inhibits GPi, which releases (disinhibits) the thalamus and facilitates movement.',
     bloodSupply: 'Anterior choroidal artery and medial lenticulostriate branches.',
     pathways: 'GPi → ansa lenticularis / lenticular fasciculus → VA/VL thalamus; GPe → subthalamic nucleus.',
     clinicalCorrelates: 'Exquisitely vulnerable to carbon monoxide poisoning (bilateral globus pallidus necrosis) yielding severe Parkinsonism/dystonia; key DBS target for dystonia.',

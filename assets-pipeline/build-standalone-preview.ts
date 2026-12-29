@@ -210,7 +210,7 @@ async function main() {
       <canvas id="glCanvas"></canvas>
 
       <div id="loadingBanner" class="pointer-events-none absolute inset-0 flex items-center justify-center text-xs text-[var(--muted-foreground)]">
-        Decoding 155 real human fsaverage5 + ENIGMA 3D meshes…
+        Decoding 155 3D meshes (84 from imaging data, 71 schematic)…
       </div>
 
       <div id="hoverHud" class="hidden pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full text-xs font-medium border border-[var(--border)] bg-[var(--card)] shadow"></div>
@@ -254,7 +254,7 @@ async function main() {
 
         <div id="slicePopover" class="hidden pointer-events-auto w-full max-w-[460px] p-3 rounded-xl border border-[var(--border)] bg-[var(--card)] shadow-lg space-y-2.5 text-xs">
           <div class="flex items-center justify-between font-semibold">
-            <span>Single-Plane 3D Slicing (MNI152)</span>
+            <span>Single-Plane 3D Slicing (approx. MNI)</span>
             <button id="closeSliceBtn" class="px-1.5 py-0.5 rounded hover:bg-[var(--background)]">✕</button>
           </div>
           <div class="flex flex-wrap gap-1.5" id="sliceAxisBtns"></div>
