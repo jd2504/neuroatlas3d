@@ -6,15 +6,89 @@ NeuroAtlas 3D uses only commercially permissive (non-copyleft, non-ShareAlike) n
 
 ### Nilearn `fsaverage5` Cortical Surfaces & Sulcal Maps
 - **Source**: https://github.com/nilearn/nilearn (`nilearn/datasets/data/fsaverage5`)
-- **License**: BSD-3-Clause
+- **License**: BSD-3-Clause (https://github.com/nilearn/nilearn/blob/main/LICENSE)
 - **Files used**: `pial_left.gii.gz`, `pial_right.gii.gz`, `sulc_left.gii.gz`, `sulc_right.gii.gz`
+- **Citations**:
+  - Nilearn contributors, *Nilearn*, DOI: `10.5281/zenodo.8397156`; paper DOI: `10.3389/fninf.2014.00014` (*Frontiers in Neuroinformatics*, 2014).
+  - Fischl, B., Sereno, M.I., Tootell, R.B.H., & Dale, A.M. (1999). *High-resolution intersubject averaging and a coordinate system for the cortical surface.* Human Brain Mapping, 8(4), 272–284. https://doi.org/10.1002/(SICI)1097-0193(1999)8:4<272::AID-HBM10>3.0.CO;2-4
+
+Verbatim `nilearn/nilearn` `LICENSE`:
+
+```text
+Copyright (c) The nilearn developers.
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions
+are met:
+1. Redistributions of source code must retain the above copyright
+   notice, this list of conditions and the following disclaimer.
+2. Redistributions in binary form must reproduce the above copyright
+   notice, this list of conditions and the following disclaimer in the
+   documentation and/or other materials provided with the distribution.
+3. Neither the name of the University nor the names of its contributors
+   may be used to endorse or promote products derived from this software
+   without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE REGENTS AND CONTRIBUTORS ``AS IS'' AND
+ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+ARE DISCLAIMED.  IN NO EVENT SHALL THE REGENTS OR CONTRIBUTORS BE LIABLE
+FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS
+OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION)
+HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT
+LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY
+OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF
+SUCH DAMAGE.
+```
 
 ### MICA-MNI ENIGMA Toolbox Parcellations & Subcortical Surfaces
-- **Source**: https://github.com/MICA-MNI/ENIGMA (`enigmatoolbox/datasets`)
-- **License**: BSD-3-Clause
-- **Files used**: `aparc_fsa5.csv`, `aparc_aseg_fsa5_with_sctx.csv`, `sctx_lh.gii`, `sctx_rh.gii`
+- **Source**: https://github.com/MICA-MNI/ENIGMA (`enigmatoolbox/datasets/parcellations` and `enigmatoolbox/datasets/surfaces`)
+- **License**: BSD-3-Clause (https://github.com/MICA-MNI/ENIGMA/blob/master/LICENSE)
+- **Files used**: `aparc_fsa5.csv`, `aparc_aseg_fsa5_with_sctx.csv` (`enigmatoolbox/datasets/parcellations`), `sctx_lh.gii`, `sctx_rh.gii` (`enigmatoolbox/datasets/surfaces`)
+- **Citations**:
+  - Larivière, S., Paquola, C., Park, By., Royer, J., Wang, Y., Benkarim, O., Vos de Wael, R., Valk, S., Thomopoulos, S.I., Kirschner, M., Lewis, L.B., Evans, A.C., Sisodiya, S.M., McDonald, C.R., Thompson, P.T., & Bernhardt, B.C. (2021). *The ENIGMA Toolbox: multiscale neural contextualization of multisite neuroimaging datasets.* Nature Methods, 18, 698–700. https://doi.org/10.1038/s41592-021-01186-4
+  - Desikan, R.S., Ségonne, F., Fischl, B., et al. (2006). *An automated labeling system for subdividing the human cerebral cortex on MRI scans into gyral based regions of interest.* NeuroImage, 31(3), 968–980. https://doi.org/10.1016/j.neuroimage.2006.01.021
 
-Both BSD-3-Clause licenses permit commercial redistribution and derivative 3D mesh optimization without copyleft or ShareAlike obligations, subject to retaining copyright notice and license disclaimer.
+Verbatim `MICA-MNI/ENIGMA` `LICENSE`:
+
+```text
+BSD 3-Clause License
+
+Copyright (c) 2020, saratheriver
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this
+   list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright notice,
+   this list of conditions and the following disclaimer in the documentation
+   and/or other materials provided with the distribution.
+
+3. Neither the name of the copyright holder nor the names of its
+   contributors may be used to endorse or promote products derived from
+   this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+```
+
+Both BSD-3-Clause licenses permit commercial redistribution and derivative 3D mesh optimization without copyleft or ShareAlike obligations, subject to retaining the copyright notices and license disclaimers above.
+
+### Upstream FreeSurfer Provenance Note
+Both `nilearn`'s `fsaverage5` surface/sulcal files (`Fischl et al., 1999`) and `MICA-MNI/ENIGMA`'s Desikan-Killiany parcellations and subcortical surfaces (`Desikan et al., 2006`, derived from `aparc+aseg.mgz`) originate from FreeSurfer. Neither upstream repository reproduces FreeSurfer's license file; applicability of the FreeSurfer Software License Agreement v1.0 (Part B) should be reviewed by the project owner or legal counsel prior to commercial or App Store release.
 
 ## 2. Shipped Runtime Libraries
 
@@ -30,7 +104,12 @@ All direct and transitive production runtime dependencies (`dependencies` in `pa
 | `idb` | ISC | IndexedDB persistence (FSRS cards, saved views, notes) |
 | `lucide-react` | ISC | UI icons |
 | `@capacitor/core`, `@capacitor/ios`, `@capacitor/android`, `@capacitor/haptics` | MIT | Cross-platform native mobile shells & haptics |
-| `webgl-constants` (transitive via `@react-three/drei`) | 0BSD / MIT | WebGL constant definitions |
+| `webgl-constants` (transitive via `@react-three/drei`) | MIT | WebGL constant definitions (verified from `node_modules/webgl-constants/LICENSE`, `Copyright (c) 2019 Tim van Scherpenzeel`; lockfile omits `license` field) |
+
+Additional non-MIT/ISC transitive runtime dependencies present in `package-lock.json` (74 total non-dev packages; all verified commercially permissive in CI):
+- **Apache-2.0**: `@dimforge/rapier3d-compat`, `@mediapipe/tasks-vision`, `draco3d`, `hls.js`, `promise-worker-transferable`
+- **BSD-3-Clause**: `ieee754`
+- **0BSD**: `tslib`
 
 ## 3. Fonts
 
