@@ -17,7 +17,10 @@ import {
   SYSTEM_LABELS,
   searchAtlasStructures,
 } from '../../data/atlasCatalog';
+import { isSchematic } from '../../data/geometrySource';
 import { useAtlasStore } from '../../store/useAtlasStore';
+
+const SCHEMATIC_COUNT = ATLAS_STRUCTURES.filter(isSchematic).length;
 
 interface TopBarProps {
   searchInputRef: React.RefObject<HTMLInputElement | null>;
@@ -55,7 +58,7 @@ export function TopBar({ searchInputRef }: TopBarProps) {
         <div className="brand-text">
           <h1 className="brand-title">NeuroAtlas 3D</h1>
           <span className="brand-subtitle">
-            {ATLAS_STRUCTURES.length} Clinical Structures · MNI152
+            {ATLAS_STRUCTURES.length} structures · {SCHEMATIC_COUNT} schematic
           </span>
         </div>
       </div>
@@ -111,6 +114,7 @@ export function TopBar({ searchInputRef }: TopBarProps) {
                     <span className="search-result-name">{item.name}</span>
                     <span className="search-result-meta">
                       {LAYER_LABELS[item.layer]} · {SYSTEM_LABELS[item.system]}
+                      {isSchematic(item) ? ' · Schematic' : ''}
                       {matchReason ? ` · ${matchReason}` : ''}
                     </span>
                   </span>
@@ -129,9 +133,10 @@ export function TopBar({ searchInputRef }: TopBarProps) {
             className="action-btn action-btn--accent"
             onClick={restorePreviousView}
             title="Restore previous layer visibility"
+            aria-label="Restore view"
           >
             <RotateCcw size={14} />
-            <span>Restore view</span>
+            <span className="hide-phone">Restore view</span>
           </button>
         )}
 

@@ -19,7 +19,7 @@ Key directories:
 - `src/lib/billing/` — `RevenueCatAdapter`, `StripeAdapter`, `LocalDemoAdapter`, `cache.ts` (configured via `.env.example`, public keys only)
 - `assets-pipeline/` — `build-packs.ts`, `build-icons.ts`, `build-standalone-preview.ts`, `gifti.ts`, `mesh-checks.ts`, `sources/`
 - `public/models/` — 5 Meshopt-compressed `.glb` packs + `manifest.json` (155 meshes, 121,821 tris, ~1.51 MB total)
-- `public/sw.js` — Service worker (currently `neuroatlas-3d-v3`)
+- `public/sw.js` — Service worker (currently `neuroatlas-3d-v4-<build id>`; `assets-pipeline/pwa-precache.ts` adds the file list and build ID at build time)
 
 ## Critical Architectural Invariants
 
@@ -54,9 +54,9 @@ Key directories:
 ## Known Open Issues / Technical Debt
 
 - **License & Pre-Release Notices**: Root `LICENSE` is **Proprietary (All Rights Reserved)** (`Copyright (c) 2026 Joel Deerwester`). All datasets and runtime dependencies remain strictly permissive (`THIRD_PARTY_LICENSES.md`); before commercial/App Store release, add full verbatim BSD-3-Clause copyright/disclaimer notices from `nilearn` and `MICA-MNI/ENIGMA` and review repo visibility (`jd2504/neuroatlas3d` is currently public).
-- **Schematic geometry**: The 71 hand-sculpted structures (non-`fsaverage5`/non-ENIGMA) are simplified shapes and are not yet labeled `"schematic"` in the UI.
-- **Coordinate labeling**: UI/manifest say `"MNI152"`, while the `fsaverage5` cortex uses MNI305 coordinates.
-- **Clinical content audit**: Known PR #4 backlog notes clinical text errors, wrong FMA IDs, and missing references still need review.
+- **Schematic geometry**: The 71 hand-sculpted structures are labeled "Schematic" in the UI (`src/data/geometrySource.ts`); replacing them with atlas-derived meshes is still open. Update `isSchematic` when a shape is replaced.
+- **Coordinate labeling**: The UI now calls coordinates approximate MNI. The manifest still says `MNI152_RAS_NORMALIZED`, while the `fsaverage5` cortex uses MNI305 coordinates.
+- **Clinical content audit**: Known PR #4 backlog noted clinical text errors. The GPi, Foster Kennedy, and CN X-XII ID errors are fixed; the rest still needs expert review and references.
 - **Slice fidelity**: Near-slice structure list omits some structures, and cross-sections do not render distinct grey/white matter contrast.
 - **FSRS fidelity**: `src/lib/fsrs.ts` is a compact FSRS-inspired scheduler rather than full FSRS parameters.
 - **External fonts**: `IBM Plex Sans` & `JetBrains Mono` are loaded from Google Fonts in `index.html` (check offline fallback appearance).
@@ -66,7 +66,7 @@ Key directories:
 
 - `npm run dev` — Vite dev server (`http://localhost:5173`)
 - `npm run lint -- --deny-warnings` — Oxlint (must be 0 warnings, 0 errors)
-- `npm test` — Vitest unit tests (7 test files in `src/lib/__tests__/`)
+- `npm test` — Vitest unit tests (8 test files in `src/lib/__tests__/`)
 - `npm run build` — `tsc -b && vite build` (must emit 0 warnings, chunks <= 500 kB)
 - `npm run typecheck:pipeline` — Strict TS check on `assets-pipeline/*.ts`
 - `npm run build:assets` — Rebuild GLBs, manifest, camera focus, version hash, occlusion map

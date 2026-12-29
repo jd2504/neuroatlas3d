@@ -70,10 +70,10 @@ export function ProGateModal() {
               <Check size={13} /> Midbrain, Brainstem, Cerebellum &amp; all 12 Cranial Nerves
             </li>
             <li>
-              <Check size={13} /> Deep Subcortical ENIGMA Meshes, White Matter &amp; Vasculature
+              <Check size={13} /> Deep Nuclei, White Matter Tracts &amp; Vasculature
             </li>
             <li>
-              <Check size={13} /> Real-Time MNI152 3D Slicing, Tissue Exam Mode &amp; FSRS Study Deck
+              <Check size={13} /> Real-Time 3D Slicing, Tissue Exam Mode &amp; FSRS Study Deck
             </li>
           </ul>
 

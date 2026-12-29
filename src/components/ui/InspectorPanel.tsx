@@ -21,6 +21,7 @@ import {
   STRUCTURE_BY_ID,
   SYSTEM_LABELS,
 } from '../../data/atlasCatalog';
+import { SCHEMATIC_NOTE, isSchematic } from '../../data/geometrySource';
 import { getPathwaysForStructure } from '../../data/pathways';
 import { useAtlasStore } from '../../store/useAtlasStore';
 import type { AnatomicalSystemId, PrimaryLayerId } from '../../types/anatomy';
@@ -127,6 +128,7 @@ export function InspectorPanel() {
                 <span>/</span>
                 <span>{SYSTEM_LABELS[structure.system]}</span>
                 <code className="ontology-tag">{structure.ontologyId}</code>
+                {isSchematic(structure) && <span className="schematic-tag">Schematic</span>}
               </div>
               <h2 className="inspector-title">{structure.name}</h2>
               {structure.synonyms.length > 0 && (
@@ -211,6 +213,7 @@ export function InspectorPanel() {
 
           <div className="inspector-scroll">
             <p className="inspector-summary">{structure.summary}</p>
+            {isSchematic(structure) && <p className="schematic-note">{SCHEMATIC_NOTE}</p>}
 
             <div className="clinical-section">
               <h3>
@@ -365,7 +368,10 @@ export function InspectorPanel() {
                   />
                   <span className="browser-item-text">
                     <span className="browser-item-name">{item.name}</span>
-                    <span className="browser-item-sys">{SYSTEM_LABELS[item.system]}</span>
+                    <span className="browser-item-sys">
+                      {SYSTEM_LABELS[item.system]}
+                      {isSchematic(item) ? ' · Schematic' : ''}
+                    </span>
                   </span>
                 </button>
               ))

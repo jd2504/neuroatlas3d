@@ -158,7 +158,7 @@ const CORTICAL_SPECS: BilateralCorticalSpec[] = [
     function: 'Value-based decision-making, fear extinction via amygdala inhibition, and moral/social empathy.',
     bloodSupply: 'Anterior cerebral artery (orbitofrontal branch).',
     pathways: 'Dense bidirectional connections with amygdala, nucleus accumbens, and hypothalamus.',
-    clinicalLeft: 'Subfrontal meningioma or ACA rupture produces Foster Kennedy syndrome (ipsilateral anosmia + optic atrophy) and personality change.',
+    clinicalLeft: 'Subfrontal or olfactory groove meningioma can cause Foster Kennedy syndrome (ipsilateral optic atrophy + contralateral papilledema, often with ipsilateral anosmia) and personality change.',
     clinicalRight: 'Causes severe risk-taking, flattened somatic markers, and acquired sociopathy (Phineas Gage profile).',
   },
   {

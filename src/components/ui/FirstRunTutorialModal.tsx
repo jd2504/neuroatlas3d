@@ -25,8 +25,8 @@ interface TutorialStep {
 const TUTORIAL_STEPS: TutorialStep[] = [
   {
     title: 'Rotate, Zoom & Orient in 3D',
-    subtitle: 'Step 1 of 6 · Real Human MNI152 Brain',
-    body: 'Drag with one finger or left-mouse to orbit around the full 155-structure human fsaverage5 + ENIGMA brain. Pinch or scroll to zoom into any sulcus, cranial nerve, or subcortical nucleus, and tap A / P / S / I / L / R on the orientation cube for instant standard planes.',
+    subtitle: 'Step 1 of 6 · 155 Structures in 3D',
+    body: 'Drag with one finger or left-mouse to orbit the brain, and pinch or scroll to zoom. The cortex and 16 deep structures come from human brain imaging data. The other 71, including the brainstem, cerebellum, cranial nerves, tracts, and vessels, are simplified shapes marked Schematic. Tap A / P / S / I / L / R on the orientation cube for instant standard planes.',
     tip: 'Press R anytime to reset camera and layer visibility.',
     icon: 'compass',
   },
@@ -46,8 +46,8 @@ const TUTORIAL_STEPS: TutorialStep[] = [
   },
   {
     title: 'Slice in 3D & Trace Neural Pathways',
-    subtitle: 'Step 4 of 6 · MNI152 Cross-Sections & Views',
-    body: 'Open Slice to sweep axial, coronal, or sagittal clipping planes with live MNI152 millimeter coordinates and intersected structure chips. Open Views to jump to curated clinical setups or save your own custom 3D camera angles.',
+    subtitle: 'Step 4 of 6 · Cross-Sections & Views',
+    body: 'Open Slice to sweep axial, coronal, or sagittal clipping planes with approximate MNI millimeter coordinates and chips for nearby structures. Open Views to jump to curated clinical setups or save your own custom 3D camera angles.',
     tip: 'Toggle Atlas, Realistic Tissue, or Okabe-Ito Color-Safe shading with T.',
     icon: 'slice',
   },
@@ -61,7 +61,7 @@ const TUTORIAL_STEPS: TutorialStep[] = [
   {
     title: 'Offline-First Privacy & JSON Backup',
     subtitle: 'Step 6 of 6 · Portable Local Data',
-    body: 'All 3D brain packs, FSRS review history, bookmarks, study notes, and saved 3D camera views live locally on your device—no account required. Use Backup in the top bar to export or restore a checksum-verified JSON snapshot whenever you switch devices.',
+    body: 'Once the app has finished loading online for the first time, it also works offline. Your review history, bookmarks, study notes, and saved 3D camera views live locally on your device—no account required. Use Backup in the top bar to export or restore a checksum-verified JSON snapshot whenever you switch devices.',
     tip: 'Press ? or tap Guide in the top bar anytime to replay this tour.',
     icon: 'backup',
   },

@@ -1,6 +1,16 @@
-import { existsSync, readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { injectPrecache, writePrecache } from '../../../assets-pipeline/pwa-precache';
+import modelVersion from '../../data/generatedModelVersion.json';
 
 const ROOT = resolve(process.cwd());
 
@@ -54,12 +64,41 @@ describe('Phase 3 M2 — PWA & Native Icons + Splash Screens', () => {
     expect(html).toContain('apple-mobile-web-app-capable');
   });
 
-  it('upgrades public/sw.js to v3 with icon/manifest caching and offline navigation fallback', () => {
+  it('provides public/sw.js v4 with icon/manifest caching and offline navigation fallback', () => {
     const sw = readFileSync(resolve(ROOT, 'public/sw.js'), 'utf8');
-    expect(sw).toContain("const CACHE_NAME = 'neuroatlas-3d-v3'");
+    expect(sw).toContain('const CACHE_NAME = `neuroatlas-3d-v4-${BUILD_ID}`');
     expect(sw).toContain('/icons/');
     expect(sw).toContain('/manifest.webmanifest');
     expect(sw).toContain("req.mode === 'navigate'");
+  });
+
+  it('saves every script and model for offline use on the first visit', () => {
+    const dist = mkdtempSync(join(tmpdir(), 'neuroatlas-dist-'));
+    try {
+      mkdirSync(join(dist, 'assets'));
+      mkdirSync(join(dist, 'models'));
+      writeFileSync(join(dist, 'index.html'), '<html></html>');
+      writeFileSync(join(dist, 'assets/index-abc.js'), '');
+      writeFileSync(join(dist, 'assets/index-abc.css'), '');
+      writeFileSync(join(dist, 'models/cortex.glb'), '');
+      writeFileSync(join(dist, 'models/manifest.json'), '{}');
+      writeFileSync(join(dist, 'sw.js'), readFileSync(resolve(ROOT, 'public/sw.js')));
+      writePrecache(dist, resolve(ROOT, 'src/data/generatedModelVersion.json'));
+
+      const sw = readFileSync(join(dist, 'sw.js'), 'utf8');
+      for (const url of [
+        '/assets/index-abc.js',
+        '/assets/index-abc.css',
+        `/models/cortex.glb?v=${modelVersion.version}`,
+        `/models/manifest.json?v=${modelVersion.version}`,
+      ]) {
+        expect(sw).toContain(`"${url}"`);
+      }
+      expect(sw).toMatch(/const BUILD_ID = '[0-9a-f]{12}';/);
+    } finally {
+      rmSync(dist, { recursive: true, force: true });
+    }
+    expect(() => injectPrecache('no markers here', [], 'x')).toThrow();
   });
 
   it('generates opaque RGB iOS AppIcon (1024x1024, no alpha) and dark-studio iOS splash screens', () => {

@@ -1,4 +1,7 @@
-const CACHE_NAME = 'neuroatlas-3d-v3';
+// The build (assets-pipeline/pwa-precache.ts) fills in the next two lines in dist/sw.js
+const BUILD_ID = 'dev';
+const BUILD_ASSETS = [];
+const CACHE_NAME = `neuroatlas-3d-v4-${BUILD_ID}`;
 const CORE_ASSETS = [
   '/',
   '/index.html',
@@ -10,7 +13,13 @@ const CORE_ASSETS = [
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(CORE_ASSETS)).catch(() => {}),
+    // All or nothing: a failed download fails the install, so the previous working cache is kept
+    caches.open(CACHE_NAME).then((cache) =>
+      Promise.all([
+        cache.addAll(CORE_ASSETS.map((url) => new Request(url, { cache: 'reload' }))),
+        cache.addAll(BUILD_ASSETS),
+      ]),
+    ),
   );
   self.skipWaiting();
 });
