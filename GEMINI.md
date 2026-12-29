@@ -53,7 +53,7 @@ Key directories:
 
 ## Known Open Issues / Technical Debt
 
-- **Root `LICENSE` mismatch**: Repo root `LICENSE` is GPL-3.0 (from initial commit), whereas all datasets and runtime dependencies are strictly permissive. Needs owner decision before commercial / App Store release.
+- **License & Pre-Release Notices**: Root `LICENSE` is **Proprietary (All Rights Reserved)** (`Copyright (c) 2026 Joel Deerwester`). All datasets and runtime dependencies remain strictly permissive (`THIRD_PARTY_LICENSES.md`); before commercial/App Store release, add full verbatim BSD-3-Clause copyright/disclaimer notices from `nilearn` and `MICA-MNI/ENIGMA` and review repo visibility (`jd2504/neuroatlas3d` is currently public).
 - **Schematic geometry**: The 71 hand-sculpted structures (non-`fsaverage5`/non-ENIGMA) are simplified shapes and are not yet labeled `"schematic"` in the UI.
 - **Coordinate labeling**: UI/manifest say `"MNI152"`, while the `fsaverage5` cortex uses MNI305 coordinates.
 - **Clinical content audit**: Known PR #4 backlog notes clinical text errors, wrong FMA IDs, and missing references still need review.
