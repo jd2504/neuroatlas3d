@@ -46,4 +46,4 @@ Copy `.env.example` to `.env.local` and configure public client keys only (never
 
 NeuroAtlas 3D's source code, original assets, and clinical catalog content are proprietary (**All Rights Reserved** — see [`LICENSE`](./LICENSE)).
 
-All third-party neuroimaging surface templates and shipped runtime dependencies use commercially permissive licenses (**BSD-3-Clause**, **MIT**, **ISC**, **0BSD**, **OFL-1.1**; zero CC-BY-SA or copyleft runtime libraries). See [`THIRD_PARTY_LICENSES.md`](./THIRD_PARTY_LICENSES.md).
+All third-party neuroimaging surface templates and shipped runtime dependencies use commercially permissive licenses (**BSD-3-Clause**, **MIT**, **ISC**, **Apache-2.0**, **0BSD**, **OFL-1.1**; zero CC-BY-SA or copyleft runtime libraries). See [`THIRD_PARTY_LICENSES.md`](./THIRD_PARTY_LICENSES.md).
