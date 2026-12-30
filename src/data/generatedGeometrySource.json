@@ -1,0 +1,718 @@
+{
+ "L_cerebellum": {
+  "kind": "atlas",
+  "note": "CerebrA cerebellum (Manera et al. 2020)"
+ },
+ "L_ctx_bankssts": {
+  "kind": "atlas",
+  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+ },
+ "L_ctx_caudalanteriorcingulate": {
+  "kind": "atlas",
+  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+ },
+ "L_ctx_caudalmiddlefrontal": {
+  "kind": "atlas",
+  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+ },
+ "L_ctx_cuneus": {
+  "kind": "atlas",
+  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+ },
+ "L_ctx_entorhinal": {
+  "kind": "atlas",
+  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+ },
+ "L_ctx_frontalpole": {
+  "kind": "atlas",
+  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+ },
+ "L_ctx_fusiform": {
+  "kind": "atlas",
+  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+ },
+ "L_ctx_inferiorparietal": {
+  "kind": "atlas",
+  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+ },
+ "L_ctx_inferiortemporal": {
+  "kind": "atlas",
+  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+ },
+ "L_ctx_insula": {
+  "kind": "atlas",
+  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+ },
+ "L_ctx_isthmuscingulate": {
+  "kind": "atlas",
+  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+ },
+ "L_ctx_lateraloccipital": {
+  "kind": "atlas",
+  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+ },
+ "L_ctx_lateralorbitofrontal": {
+  "kind": "atlas",
+  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+ },
+ "L_ctx_lingual": {
+  "kind": "atlas",
+  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+ },
+ "L_ctx_medialorbitofrontal": {
+  "kind": "atlas",
+  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+ },
+ "L_ctx_middletemporal": {
+  "kind": "atlas",
+  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+ },
+ "L_ctx_paracentral": {
+  "kind": "atlas",
+  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+ },
+ "L_ctx_parahippocampal": {
+  "kind": "atlas",
+  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+ },
+ "L_ctx_parsopercularis": {
+  "kind": "atlas",
+  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+ },
+ "L_ctx_parsorbitalis": {
+  "kind": "atlas",
+  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+ },
+ "L_ctx_parstriangularis": {
+  "kind": "atlas",
+  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+ },
+ "L_ctx_pericalcarine": {
+  "kind": "atlas",
+  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+ },
+ "L_ctx_postcentral": {
+  "kind": "atlas",
+  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+ },
+ "L_ctx_posteriorcingulate": {
+  "kind": "atlas",
+  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+ },
+ "L_ctx_precentral": {
+  "kind": "atlas",
+  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+ },
+ "L_ctx_precuneus": {
+  "kind": "atlas",
+  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+ },
+ "L_ctx_rostralanteriorcingulate": {
+  "kind": "atlas",
+  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+ },
+ "L_ctx_rostralmiddlefrontal": {
+  "kind": "atlas",
+  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+ },
+ "L_ctx_superiorfrontal": {
+  "kind": "atlas",
+  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+ },
+ "L_ctx_superiorparietal": {
+  "kind": "atlas",
+  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+ },
+ "L_ctx_superiortemporal": {
+  "kind": "atlas",
+  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+ },
+ "L_ctx_supramarginal": {
+  "kind": "atlas",
+  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+ },
+ "L_ctx_temporalpole": {
+  "kind": "atlas",
+  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+ },
+ "L_ctx_transversetemporal": {
+  "kind": "atlas",
+  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+ },
+ "L_deep_accumbens": {
+  "kind": "atlas",
+  "note": "ENIGMA Toolbox subcortical surface (Larivière et al. 2021)"
+ },
+ "L_deep_amygdala": {
+  "kind": "atlas",
+  "note": "ENIGMA Toolbox subcortical surface (Larivière et al. 2021)"
+ },
+ "L_deep_caudate": {
+  "kind": "atlas",
+  "note": "ENIGMA Toolbox subcortical surface (Larivière et al. 2021)"
+ },
+ "L_deep_hippocampus": {
+  "kind": "atlas",
+  "note": "ENIGMA Toolbox subcortical surface (Larivière et al. 2021)"
+ },
+ "L_deep_lateral_ventricle": {
+  "kind": "atlas",
+  "note": "ENIGMA Toolbox subcortical surface (Larivière et al. 2021)"
+ },
+ "L_deep_pallidum": {
+  "kind": "atlas",
+  "note": "ENIGMA Toolbox subcortical surface (Larivière et al. 2021)"
+ },
+ "L_deep_putamen": {
+  "kind": "atlas",
+  "note": "ENIGMA Toolbox subcortical surface (Larivière et al. 2021)"
+ },
+ "L_deep_thalamus": {
+  "kind": "atlas",
+  "note": "ENIGMA Toolbox subcortical surface (Larivière et al. 2021)"
+ },
+ "L_mb_inf_colliculus": {
+  "kind": "template",
+  "note": "Outline from the MNI152 template; internal boundary is a landmark plane"
+ },
+ "L_mb_peduncle": {
+  "kind": "template",
+  "note": "Outline from the MNI152 template; internal boundary is a landmark plane"
+ },
+ "L_mb_red_nucleus": {
+  "kind": "atlas",
+  "note": "ATAG 7T red nucleus (Keuken et al. 2014)"
+ },
+ "L_mb_substantia_nigra": {
+  "kind": "template",
+  "note": "ATAG 7T core label (Keuken et al. 2014) grown up to 3 mm along the T2-dark band of the MNI152 template; upper limit set at z = -9"
+ },
+ "L_mb_sup_colliculus": {
+  "kind": "template",
+  "note": "Outline from the MNI152 template; internal boundary is a landmark plane"
+ },
+ "L_thal_av": {
+  "kind": "atlas",
+  "note": "THOMAS thalamic atlas (Saranathan et al. 2021)"
+ },
+ "L_thal_cm": {
+  "kind": "atlas",
+  "note": "THOMAS thalamic atlas (Saranathan et al. 2021)"
+ },
+ "L_thal_habenula": {
+  "kind": "atlas",
+  "note": "THOMAS thalamic atlas (Saranathan et al. 2021)"
+ },
+ "L_thal_lgn": {
+  "kind": "atlas",
+  "note": "THOMAS thalamic atlas (Saranathan et al. 2021)"
+ },
+ "L_thal_md": {
+  "kind": "atlas",
+  "note": "THOMAS thalamic atlas (Saranathan et al. 2021)"
+ },
+ "L_thal_mgn": {
+  "kind": "atlas",
+  "note": "THOMAS thalamic atlas (Saranathan et al. 2021)"
+ },
+ "L_thal_mtt": {
+  "kind": "atlas",
+  "note": "THOMAS thalamic atlas (Saranathan et al. 2021)"
+ },
+ "L_thal_pulvinar": {
+  "kind": "atlas",
+  "note": "THOMAS thalamic atlas (Saranathan et al. 2021)"
+ },
+ "L_thal_va": {
+  "kind": "atlas",
+  "note": "THOMAS thalamic atlas (Saranathan et al. 2021)"
+ },
+ "L_thal_vla": {
+  "kind": "atlas",
+  "note": "THOMAS thalamic atlas (Saranathan et al. 2021)"
+ },
+ "L_thal_vlp": {
+  "kind": "atlas",
+  "note": "THOMAS thalamic atlas (Saranathan et al. 2021)"
+ },
+ "L_thal_vpl": {
+  "kind": "atlas",
+  "note": "THOMAS thalamic atlas (Saranathan et al. 2021)"
+ },
+ "L_vasc_aca": {
+  "kind": "schematic",
+  "note": ""
+ },
+ "L_vasc_ica": {
+  "kind": "schematic",
+  "note": ""
+ },
+ "L_vasc_mca": {
+  "kind": "schematic",
+  "note": ""
+ },
+ "L_vasc_pca": {
+  "kind": "schematic",
+  "note": ""
+ },
+ "L_vasc_pcomm": {
+  "kind": "schematic",
+  "note": ""
+ },
+ "L_vasc_transverse_sinus": {
+  "kind": "schematic",
+  "note": ""
+ },
+ "L_wm_arcuate": {
+  "kind": "schematic",
+  "note": ""
+ },
+ "L_wm_cingulum": {
+  "kind": "schematic",
+  "note": ""
+ },
+ "L_wm_corticospinal": {
+  "kind": "schematic",
+  "note": ""
+ },
+ "L_wm_internal_capsule": {
+  "kind": "template",
+  "note": "MNI152 T1 white matter lying between the CerebrA caudate/thalamus and putamen/pallidum labels"
+ },
+ "L_wm_optic_radiation": {
+  "kind": "schematic",
+  "note": ""
+ },
+ "L_wm_uncinate": {
+  "kind": "schematic",
+  "note": ""
+ },
+ "M_bs_medulla_dorsal": {
+  "kind": "template",
+  "note": "Outline from the MNI152 template; internal boundary is a landmark plane"
+ },
+ "M_bs_medulla_pyramids": {
+  "kind": "template",
+  "note": "Outline from the MNI152 template; internal boundary is a landmark plane"
+ },
+ "M_bs_pons_tegmentum": {
+  "kind": "template",
+  "note": "Outline from the MNI152 template; internal boundary is a landmark plane"
+ },
+ "M_bs_pons_ventral": {
+  "kind": "template",
+  "note": "Outline from the MNI152 template; internal boundary is a landmark plane"
+ },
+ "M_cerebellum_vermis": {
+  "kind": "atlas",
+  "note": "CerebrA vermal lobules I-X (Manera et al. 2020)"
+ },
+ "M_cn10_vagus": {
+  "kind": "schematic",
+  "note": ""
+ },
+ "M_cn11_accessory": {
+  "kind": "schematic",
+  "note": ""
+ },
+ "M_cn12_hypoglossal": {
+  "kind": "schematic",
+  "note": ""
+ },
+ "M_cn1_olfactory": {
+  "kind": "schematic",
+  "note": ""
+ },
+ "M_cn2_optic": {
+  "kind": "atlas",
+  "note": "CerebrA optic chiasm with adjoining nerve and tract (Manera et al. 2020)"
+ },
+ "M_cn3_oculomotor": {
+  "kind": "schematic",
+  "note": ""
+ },
+ "M_cn4_trochlear": {
+  "kind": "schematic",
+  "note": ""
+ },
+ "M_cn5_trigeminal": {
+  "kind": "schematic",
+  "note": ""
+ },
+ "M_cn6_abducens": {
+  "kind": "schematic",
+  "note": ""
+ },
+ "M_cn7_facial": {
+  "kind": "schematic",
+  "note": ""
+ },
+ "M_cn8_vestibulocochlear": {
+  "kind": "schematic",
+  "note": ""
+ },
+ "M_cn9_glossopharyngeal": {
+  "kind": "schematic",
+  "note": ""
+ },
+ "M_deep_fornix": {
+  "kind": "schematic",
+  "note": ""
+ },
+ "M_deep_fourth_ventricle": {
+  "kind": "template",
+  "note": "CerebrA fourth ventricle (Manera et al. 2020) joined to an aqueduct following the T1 template"
+ },
+ "M_deep_hypothalamus": {
+  "kind": "template",
+  "note": "Medial anterior part of the CerebrA ventral diencephalon; its lateral and posterior limits are approximate"
+ },
+ "M_deep_mammillary": {
+  "kind": "schematic",
+  "note": ""
+ },
+ "M_deep_pineal": {
+  "kind": "schematic",
+  "note": ""
+ },
+ "M_deep_pituitary": {
+  "kind": "template",
+  "note": "Outlined on the sellar signal of the MNI152 T1 template"
+ },
+ "M_deep_subthalamic": {
+  "kind": "template",
+  "note": "Outlined on the T2-dark region of the MNI152 2009b template beside the ATAG core"
+ },
+ "M_deep_third_ventricle": {
+  "kind": "atlas",
+  "note": "CerebrA third ventricle (Manera et al. 2020)"
+ },
+ "M_mb_pag": {
+  "kind": "template",
+  "note": "Tissue within about 4 mm of the cerebral aqueduct on the MNI152 template"
+ },
+ "M_mb_tegmentum": {
+  "kind": "template",
+  "note": "Outline from the MNI152 template; internal boundary is a landmark plane"
+ },
+ "M_vasc_acomm": {
+  "kind": "schematic",
+  "note": ""
+ },
+ "M_vasc_basilar": {
+  "kind": "schematic",
+  "note": ""
+ },
+ "M_vasc_sup_sagittal_sinus": {
+  "kind": "schematic",
+  "note": ""
+ },
+ "M_vasc_vertebral": {
+  "kind": "schematic",
+  "note": ""
+ },
+ "M_wm_anterior_commissure": {
+  "kind": "schematic",
+  "note": ""
+ },
+ "M_wm_cc_body": {
+  "kind": "template",
+  "note": "Outlined on T1 white matter of the MNI152 template within 7 mm of the midline; divided by length (anterior sixth-plus, middle, posterior fifth)"
+ },
+ "M_wm_cc_genu": {
+  "kind": "template",
+  "note": "Outlined on T1 white matter of the MNI152 template within 7 mm of the midline; divided by length (anterior sixth-plus, middle, posterior fifth)"
+ },
+ "M_wm_cc_splenium": {
+  "kind": "template",
+  "note": "Outlined on T1 white matter of the MNI152 template within 7 mm of the midline; divided by length (anterior sixth-plus, middle, posterior fifth)"
+ },
+ "R_cerebellum": {
+  "kind": "atlas",
+  "note": "CerebrA cerebellum (Manera et al. 2020)"
+ },
+ "R_ctx_bankssts": {
+  "kind": "atlas",
+  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+ },
+ "R_ctx_caudalanteriorcingulate": {
+  "kind": "atlas",
+  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+ },
+ "R_ctx_caudalmiddlefrontal": {
+  "kind": "atlas",
+  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+ },
+ "R_ctx_cuneus": {
+  "kind": "atlas",
+  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+ },
+ "R_ctx_entorhinal": {
+  "kind": "atlas",
+  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+ },
+ "R_ctx_frontalpole": {
+  "kind": "atlas",
+  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+ },
+ "R_ctx_fusiform": {
+  "kind": "atlas",
+  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+ },
+ "R_ctx_inferiorparietal": {
+  "kind": "atlas",
+  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+ },
+ "R_ctx_inferiortemporal": {
+  "kind": "atlas",
+  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+ },
+ "R_ctx_insula": {
+  "kind": "atlas",
+  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+ },
+ "R_ctx_isthmuscingulate": {
+  "kind": "atlas",
+  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+ },
+ "R_ctx_lateraloccipital": {
+  "kind": "atlas",
+  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+ },
+ "R_ctx_lateralorbitofrontal": {
+  "kind": "atlas",
+  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+ },
+ "R_ctx_lingual": {
+  "kind": "atlas",
+  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+ },
+ "R_ctx_medialorbitofrontal": {
+  "kind": "atlas",
+  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+ },
+ "R_ctx_middletemporal": {
+  "kind": "atlas",
+  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+ },
+ "R_ctx_paracentral": {
+  "kind": "atlas",
+  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+ },
+ "R_ctx_parahippocampal": {
+  "kind": "atlas",
+  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+ },
+ "R_ctx_parsopercularis": {
+  "kind": "atlas",
+  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+ },
+ "R_ctx_parsorbitalis": {
+  "kind": "atlas",
+  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+ },
+ "R_ctx_parstriangularis": {
+  "kind": "atlas",
+  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+ },
+ "R_ctx_pericalcarine": {
+  "kind": "atlas",
+  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+ },
+ "R_ctx_postcentral": {
+  "kind": "atlas",
+  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+ },
+ "R_ctx_posteriorcingulate": {
+  "kind": "atlas",
+  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+ },
+ "R_ctx_precentral": {
+  "kind": "atlas",
+  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+ },
+ "R_ctx_precuneus": {
+  "kind": "atlas",
+  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+ },
+ "R_ctx_rostralanteriorcingulate": {
+  "kind": "atlas",
+  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+ },
+ "R_ctx_rostralmiddlefrontal": {
+  "kind": "atlas",
+  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+ },
+ "R_ctx_superiorfrontal": {
+  "kind": "atlas",
+  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+ },
+ "R_ctx_superiorparietal": {
+  "kind": "atlas",
+  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+ },
+ "R_ctx_superiortemporal": {
+  "kind": "atlas",
+  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+ },
+ "R_ctx_supramarginal": {
+  "kind": "atlas",
+  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+ },
+ "R_ctx_temporalpole": {
+  "kind": "atlas",
+  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+ },
+ "R_ctx_transversetemporal": {
+  "kind": "atlas",
+  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+ },
+ "R_deep_accumbens": {
+  "kind": "atlas",
+  "note": "ENIGMA Toolbox subcortical surface (Larivière et al. 2021)"
+ },
+ "R_deep_amygdala": {
+  "kind": "atlas",
+  "note": "ENIGMA Toolbox subcortical surface (Larivière et al. 2021)"
+ },
+ "R_deep_caudate": {
+  "kind": "atlas",
+  "note": "ENIGMA Toolbox subcortical surface (Larivière et al. 2021)"
+ },
+ "R_deep_hippocampus": {
+  "kind": "atlas",
+  "note": "ENIGMA Toolbox subcortical surface (Larivière et al. 2021)"
+ },
+ "R_deep_lateral_ventricle": {
+  "kind": "atlas",
+  "note": "ENIGMA Toolbox subcortical surface (Larivière et al. 2021)"
+ },
+ "R_deep_pallidum": {
+  "kind": "atlas",
+  "note": "ENIGMA Toolbox subcortical surface (Larivière et al. 2021)"
+ },
+ "R_deep_putamen": {
+  "kind": "atlas",
+  "note": "ENIGMA Toolbox subcortical surface (Larivière et al. 2021)"
+ },
+ "R_deep_thalamus": {
+  "kind": "atlas",
+  "note": "ENIGMA Toolbox subcortical surface (Larivière et al. 2021)"
+ },
+ "R_mb_inf_colliculus": {
+  "kind": "template",
+  "note": "Outline from the MNI152 template; internal boundary is a landmark plane"
+ },
+ "R_mb_peduncle": {
+  "kind": "template",
+  "note": "Outline from the MNI152 template; internal boundary is a landmark plane"
+ },
+ "R_mb_red_nucleus": {
+  "kind": "atlas",
+  "note": "ATAG 7T red nucleus (Keuken et al. 2014)"
+ },
+ "R_mb_substantia_nigra": {
+  "kind": "template",
+  "note": "ATAG 7T core label (Keuken et al. 2014) grown up to 3 mm along the T2-dark band of the MNI152 template; upper limit set at z = -9"
+ },
+ "R_mb_sup_colliculus": {
+  "kind": "template",
+  "note": "Outline from the MNI152 template; internal boundary is a landmark plane"
+ },
+ "R_thal_av": {
+  "kind": "atlas",
+  "note": "THOMAS thalamic atlas (Saranathan et al. 2021)"
+ },
+ "R_thal_cm": {
+  "kind": "atlas",
+  "note": "THOMAS thalamic atlas (Saranathan et al. 2021)"
+ },
+ "R_thal_habenula": {
+  "kind": "atlas",
+  "note": "THOMAS thalamic atlas (Saranathan et al. 2021)"
+ },
+ "R_thal_lgn": {
+  "kind": "atlas",
+  "note": "THOMAS thalamic atlas (Saranathan et al. 2021)"
+ },
+ "R_thal_md": {
+  "kind": "atlas",
+  "note": "THOMAS thalamic atlas (Saranathan et al. 2021)"
+ },
+ "R_thal_mgn": {
+  "kind": "atlas",
+  "note": "THOMAS thalamic atlas (Saranathan et al. 2021)"
+ },
+ "R_thal_mtt": {
+  "kind": "atlas",
+  "note": "THOMAS thalamic atlas (Saranathan et al. 2021)"
+ },
+ "R_thal_pulvinar": {
+  "kind": "atlas",
+  "note": "THOMAS thalamic atlas (Saranathan et al. 2021)"
+ },
+ "R_thal_va": {
+  "kind": "atlas",
+  "note": "THOMAS thalamic atlas (Saranathan et al. 2021)"
+ },
+ "R_thal_vla": {
+  "kind": "atlas",
+  "note": "THOMAS thalamic atlas (Saranathan et al. 2021)"
+ },
+ "R_thal_vlp": {
+  "kind": "atlas",
+  "note": "THOMAS thalamic atlas (Saranathan et al. 2021)"
+ },
+ "R_thal_vpl": {
+  "kind": "atlas",
+  "note": "THOMAS thalamic atlas (Saranathan et al. 2021)"
+ },
+ "R_vasc_aca": {
+  "kind": "schematic",
+  "note": ""
+ },
+ "R_vasc_ica": {
+  "kind": "schematic",
+  "note": ""
+ },
+ "R_vasc_mca": {
+  "kind": "schematic",
+  "note": ""
+ },
+ "R_vasc_pca": {
+  "kind": "schematic",
+  "note": ""
+ },
+ "R_vasc_pcomm": {
+  "kind": "schematic",
+  "note": ""
+ },
+ "R_vasc_transverse_sinus": {
+  "kind": "schematic",
+  "note": ""
+ },
+ "R_wm_arcuate": {
+  "kind": "schematic",
+  "note": ""
+ },
+ "R_wm_cingulum": {
+  "kind": "schematic",
+  "note": ""
+ },
+ "R_wm_corticospinal": {
+  "kind": "schematic",
+  "note": ""
+ },
+ "R_wm_internal_capsule": {
+  "kind": "template",
+  "note": "MNI152 T1 white matter lying between the CerebrA caudate/thalamus and putamen/pallidum labels"
+ },
+ "R_wm_optic_radiation": {
+  "kind": "schematic",
+  "note": ""
+ },
+ "R_wm_uncinate": {
+  "kind": "schematic",
+  "note": ""
+ }
+}

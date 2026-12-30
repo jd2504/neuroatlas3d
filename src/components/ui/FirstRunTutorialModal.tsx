@@ -25,8 +25,8 @@ interface TutorialStep {
 const TUTORIAL_STEPS: TutorialStep[] = [
   {
     title: 'Rotate, Zoom & Orient in 3D',
-    subtitle: 'Step 1 of 6 · 155 Structures in 3D',
-    body: 'Drag with one finger or left-mouse to orbit the brain, and pinch or scroll to zoom. The cortex and 16 deep structures come from human brain imaging data. The other 71, including the brainstem, cerebellum, cranial nerves, tracts, and vessels, are simplified shapes marked Schematic. Tap A / P / S / I / L / R on the orientation cube for instant standard planes.',
+    subtitle: 'Step 1 of 6 · 179 Structures in 3D',
+    body: 'Drag with one finger or left-mouse to orbit the brain, and pinch or scroll to zoom. Each structure says where its shape comes from: a published atlas, an outline on the MNI152 average brain, or a simplified Schematic. Vessels, most tracts, and most cranial nerves are still schematic. Tap A / P / S / I / L / R on the orientation cube for instant standard planes.',
     tip: 'Press R anytime to reset camera and layer visibility.',
     icon: 'compass',
   },
@@ -47,7 +47,7 @@ const TUTORIAL_STEPS: TutorialStep[] = [
   {
     title: 'Slice in 3D & Trace Neural Pathways',
     subtitle: 'Step 4 of 6 · Cross-Sections & Views',
-    body: 'Open Slice to sweep axial, coronal, or sagittal clipping planes with approximate MNI millimeter coordinates and chips for nearby structures. Open Views to jump to curated clinical setups or save your own custom 3D camera angles.',
+    body: 'Open Slice to sweep axial, coronal, or sagittal clipping planes with MNI152 millimeter coordinates and a list of every structure the plane cuts. Open Views to jump to curated clinical setups or save your own custom 3D camera angles.',
     tip: 'Toggle Atlas, Realistic Tissue, or Okabe-Ito Color-Safe shading with T.',
     icon: 'slice',
   },

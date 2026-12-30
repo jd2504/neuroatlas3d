@@ -3,7 +3,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import * as THREE from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { mniMmToScene } from '../../../assets-pipeline/gifti';
+import { loadDistanceFields } from '../../../assets-pipeline/derived';
+import { mni305ToMni152, mniMmToScene } from '../../../assets-pipeline/gifti';
 import {
   type CheckMesh,
   MIN_VISIBLE_FRACTION,
@@ -83,7 +84,7 @@ describe('Model surfaces', () => {
   it('has outward-facing surfaces on every closed structure', () => {
     // Cortical parcels are open patches of one surface, so each hemisphere is checked as a whole
     const closed = meshes.filter((m) => m.pack !== 'cortex');
-    expect(closed).toHaveLength(87);
+    expect(closed).toHaveLength(111);
     expect(closed.filter((m) => signedVolume(m) <= 0).map((m) => m.name)).toEqual([]);
     for (const side of ['L_', 'R_']) {
       const parts = meshes.filter((m) => m.pack === 'cortex' && m.name.startsWith(side));
@@ -124,6 +125,53 @@ describe('Model surfaces', () => {
       expect(needsGhostedSurroundings(id)).toBe(true);
     }
   }, 30_000);
+});
+
+describe('Anatomical placement in MNI152', () => {
+  const toMm = (t: ArrayLike<number>, i: number): [number, number, number] => [
+    -t[i] * 100,
+    t[i + 2] * 100 - 18,
+    t[i + 1] * 100 + 10,
+  ];
+  const share = (m: CheckMesh, test: (p: [number, number, number]) => boolean) => {
+    let hit = 0;
+    for (let i = 0; i < m.tris.length; i += 9) if (test(toMm(m.tris, i))) hit += 1;
+    return hit / (m.tris.length / 9);
+  };
+
+  it('matches the worked example for the FreeSurfer MNI305 to MNI152 transform', () => {
+    const [x, y, z] = mni305ToMni152(10, -20, 35);
+    expect(x).toBeCloseTo(10.695, 1);
+    expect(y).toBeCloseTo(-18.409, 1);
+    expect(z).toBeCloseTo(36.137, 1);
+  });
+
+  it('keeps vessels and nerves out of brain tissue and tracts in white matter', () => {
+    const distance = loadDistanceFields();
+    const bad: string[] = [];
+    for (const m of meshes) {
+      const outside = m.name.includes('_vasc_') || (m.name.includes('_cn') && m.name !== 'M_cn2_optic');
+      const tract = /_wm_(corticospinal|arcuate|optic_radiation|cingulum|uncinate)/.test(m.name);
+      // the trigeminal root is counted from its attachment inside the pons, hence the 30% allowance
+      if (outside && share(m, (p) => distance('tissue', p) < -1) > 0.3) bad.push(m.name);
+      if (tract && share(m, (p) => distance('white', p) < 1) < 0.8) bad.push(m.name);
+    }
+    expect(bad).toEqual([]);
+  });
+
+  it('places nuclei at their atlas or published MNI coordinates', () => {
+    const at: Record<string, [number, number, number]> = {
+      L_mb_red_nucleus: [-4.2, -18.3, -8.2],
+      R_mb_red_nucleus: [5.5, -18, -8.2],
+      L_thal_lgn: [-23.6, -25.3, -5.8],
+      R_thal_md: [5.9, -16.6, 7],
+      M_wm_anterior_commissure: [0, -1.5, -7.5],
+    };
+    for (const [id, mm] of Object.entries(at)) {
+      const [x, y, z] = toMm(mesh(id).center, 0);
+      expect(Math.hypot(x - mm[0], y - mm[1], z - mm[2]), id).toBeLessThan(3);
+    }
+  });
 });
 
 describe('Tapping a sliced model', () => {

@@ -9,6 +9,7 @@ const OKABE_ITO_BY_SYSTEM: Record<AtlasStructure['system'], string> = {
   brainstem_cerebellum: '#009e73', // Bluish green
   cranial_nerves: '#f0e442', // High-contrast yellow
   diencephalon: '#e69f00', // Orange
+  thalamic_nuclei: '#f5c26b', // Light orange, inside the thalamus
   basal_ganglia: '#0072b2', // Deep blue
   limbic: '#cc79a7', // Reddish magenta-rose (distinct from sky/orange)
   ventricles: '#88d4f5', // Pale cyan

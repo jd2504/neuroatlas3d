@@ -163,8 +163,12 @@ export function StudyOverlay() {
     setStudyFeedback({
       correct: result.isCorrect,
       message: result.isCorrect
-        ? `Correct! Matched "${result.matchedLabel}" (${Math.round(result.similarity * 100)}%).`
-        : `Expected ${target.name}.`,
+        ? `Correct! ${target.name}.`
+        : result.reason === 'too_general'
+          ? `Too general: that name covers several structures. This is ${target.name}.`
+          : result.reason === 'wrong_side'
+            ? `Right structure, wrong side. This is ${target.name}.`
+            : `Expected ${target.name}.`,
     });
     await rateCurrentStudyCard(result.isCorrect ? 3 : 1);
   };

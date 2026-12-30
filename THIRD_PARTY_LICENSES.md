@@ -90,6 +90,29 @@ Both BSD-3-Clause licenses permit commercial redistribution and derivative 3D me
 ### Upstream FreeSurfer Provenance Note
 Both `nilearn`'s `fsaverage5` surface/sulcal files (`Fischl et al., 1999`) and `MICA-MNI/ENIGMA`'s Desikan-Killiany parcellations and subcortical surfaces (`Desikan et al., 2006`, derived from `aparc+aseg.mgz`) originate from FreeSurfer. Neither upstream repository reproduces FreeSurfer's license file; applicability of the FreeSurfer Software License Agreement v1.0 (Part B) should be reviewed by the project owner or legal counsel prior to commercial or App Store release.
 
+### Volumetric atlases and template used for derived surfaces
+`assets-pipeline/derive_atlas_geometry.py` turns these volumes into the surfaces in `assets-pipeline/sources/derived/` (thresholded, smoothed, simplified and in places subdivided by us). The volumes themselves are not shipped. Copies and licence files were taken from https://github.com/data-others/atlas; SHA-256 hashes are in `sources/derived/report.json`.
+
+| Source | Used for | Licence |
+|--------|----------|---------|
+| THOMAS thalamic atlas: Saranathan et al. (2021), *Sci Data* 8:275, https://doi.org/10.1038/s41597-021-01062-y | 24 thalamic, habenular and mammillothalamic surfaces | CC0 1.0 |
+| ATAG 7T basal ganglia atlas: Keuken et al. (2014), *NeuroImage*; Copyright (c) 2014 University of Amsterdam and Max Planck Institute for Human Cognitive and Brain Sciences. The copy used is shifted 3 mm in y to match ICBM152 space. | Red nucleus; seed for the substantia nigra | CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/) |
+| CerebrA: Manera et al. (2020), *Sci Data* 7:237 | Cerebellum, vermis, third and fourth ventricles, optic chiasm; limits for brainstem, hypothalamus and internal capsule | MNI/McGill notice below |
+| ICBM152 2009b nonlinear asymmetric T1w and T2w averages: Fonov et al. (2011), *NeuroImage* | Brainstem, nigra, subthalamic nucleus, callosum, capsule and pituitary outlines; tissue distance fields | MNI/McGill notice below |
+
+```text
+Copyright (C) 1993-2004 Louis Collins, McConnell Brain Imaging Centre, Montreal
+Neurological Institute, McGill University. Permission to use, copy, modify, and
+distribute this software and its documentation for any purpose and without fee is
+hereby granted, provided that the above copyright notice appear in all copies. The
+authors and McGill University make no representations about the suitability of this
+software for any purpose. It is provided "as is" without express or implied warranty.
+The authors are not responsible for any data loss, equipment damage, property loss, or
+injury to subjects or patients resulting from the use or misuse of this software package.
+```
+
+Reviewed and **not** used because their terms conflict with this project's licence rule: SUIT cerebellar atlas (CC BY-NC 3.0), Julich-Brain (CC BY-NC-SA 4.0), HCP1065 tractography (CC BY-SA 4.0), HCPex (GPL-3.0), PD25 (CC BY-NC-SA 3.0). The Allen Human Reference Atlas has its own terms and was not used.
+
 ## 2. Shipped Runtime Libraries
 
 All direct and transitive production runtime dependencies (`dependencies` in `package.json`) are audited in CI (`.github/workflows/ci.yml` and `src/lib/__tests__/buildAndCi.test.ts`) to ensure zero GPL/LGPL/AGPL/MPL/CC-BY-SA packages ship in the client bundle:

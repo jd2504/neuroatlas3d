@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { useThree, type ThreeEvent } from '@react-three/fiber';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -8,6 +8,7 @@ import { resolveStructureColor } from '../../lib/colorPalettes';
 import { triggerSelectionHaptic } from '../../lib/haptics';
 import { isPinnedMode, needsGhostedSurroundings } from '../../lib/studyLogic';
 import { raycastVisiblePart } from '../../lib/clippedRaycast';
+import { CAP_ORDER, isCutByPlane } from '../../lib/sliceUtils';
 import { useAtlasStore } from '../../store/useAtlasStore';
 import type { AtlasStructure, LayerVisibilityMode, PackId } from '../../types/anatomy';
 
@@ -88,9 +89,11 @@ interface SingleAnatomyMeshProps {
   isHovered: boolean;
   isStudyPinned: boolean;
   clipPlane: THREE.Plane | null;
+  isCut: boolean;
 }
 
 interface MaterialBundle {
+  cap: THREE.MeshStandardMaterial;
   solid: THREE.MeshStandardMaterial;
   stencilBack: THREE.MeshBasicMaterial;
   stencilFront: THREE.MeshBasicMaterial;
@@ -141,9 +144,25 @@ function createMaterialBundle(
       stencilZFail: THREE.DecrementWrapStencilOp,
       stencilZPass: THREE.DecrementWrapStencilOp,
     }),
+    // Fills this structure's own cut face in its own colour, then clears the stencil for the next one
+    cap: new THREE.MeshStandardMaterial({
+      color: new THREE.Color(colorHex),
+      roughness: 0.9,
+      metalness: 0,
+      side: THREE.DoubleSide,
+      stencilWrite: true,
+      stencilRef: 0,
+      stencilFunc: THREE.NotEqualStencilFunc,
+      stencilFail: THREE.ZeroStencilOp,
+      stencilZFail: THREE.ZeroStencilOp,
+      stencilZPass: THREE.ZeroStencilOp,
+    }),
     ghost: createGhostMaterial(colorHex),
   };
 }
+
+const CAP_GEOMETRY = new THREE.PlaneGeometry(2.6, 2.6);
+const CAP_FORWARD = new THREE.Vector3(0, 0, 1);
 
 function SingleAnatomyMesh({
   entry,
@@ -152,6 +171,7 @@ function SingleAnatomyMesh({
   isHovered,
   isStudyPinned,
   clipPlane,
+  isCut,
 }: SingleAnatomyMeshProps) {
   const { structure, geometry } = entry;
   const shadingMode = useAtlasStore((s) => s.shadingMode);
@@ -172,6 +192,7 @@ function SingleAnatomyMesh({
   useEffect(() => {
     const bundle = matsRef.current;
     bundle.solid.color.set(baseColor);
+    bundle.cap.color.set(baseColor);
     if (isStudyPinned) {
       bundle.solid.emissive.set('#2dd4bf');
       bundle.solid.emissiveIntensity = 0.52;
@@ -206,6 +227,7 @@ function SingleAnatomyMesh({
     const bundle = matsRef.current;
     return () => {
       bundle.solid.dispose();
+      bundle.cap.dispose();
       bundle.stencilBack.dispose();
       bundle.stencilFront.dispose();
       bundle.ghost.dispose();
@@ -216,6 +238,15 @@ function SingleAnatomyMesh({
     function (this: THREE.Mesh, raycaster: THREE.Raycaster, intersects: THREE.Intersection[]) {
       raycastVisiblePart(this, clipPlane, raycaster, intersects);
     },
+    [clipPlane],
+  );
+
+  const capPose = useMemo(
+    () =>
+      clipPlane && {
+        position: clipPlane.normal.clone().multiplyScalar(-clipPlane.constant),
+        quaternion: new THREE.Quaternion().setFromUnitVectors(CAP_FORWARD, clipPlane.normal),
+      },
     [clipPlane],
   );
 
@@ -260,8 +291,9 @@ function SingleAnatomyMesh({
     }
   };
 
-  // Watertight deep/brainstem/tract/vessel packs get solid stencil cross-section caps when sliced
-  const useStencilCap = Boolean(clipPlane) && structure.pack !== 'cortex';
+  // Closed shapes get a solid cut face; cortical parcels are open patches and cannot be capped
+  const useStencilCap = isCut && structure.pack !== 'cortex';
+  const capOrder = 20 + (CAP_ORDER[structure.meshNode] ?? 0) * 3;
 
   return (
     <group>
@@ -277,18 +309,26 @@ function SingleAnatomyMesh({
         onPointerOver={handlePointerOver}
         onPointerOut={handlePointerOut}
       />
-      {useStencilCap && (
+      {useStencilCap && capPose && (
         <>
           <mesh
             geometry={geometry}
             material={materials.stencilBack}
-            renderOrder={1}
+            renderOrder={capOrder}
             raycast={noopRaycast}
           />
           <mesh
             geometry={geometry}
             material={materials.stencilFront}
-            renderOrder={1}
+            renderOrder={capOrder}
+            raycast={noopRaycast}
+          />
+          <mesh
+            geometry={CAP_GEOMETRY}
+            material={materials.cap}
+            position={capPose.position}
+            quaternion={capPose.quaternion}
+            renderOrder={capOrder + 1}
             raycast={noopRaycast}
           />
         </>
@@ -312,6 +352,8 @@ export function BrainPackMesh({ packId, fileUrl, clipPlane }: BrainPackMeshProps
   const systems = useAtlasStore((s) => s.systems);
   const hemispheres = useAtlasStore((s) => s.hemispheres);
   const isolatedId = useAtlasStore((s) => s.isolatedId);
+  const sliceAxis = useAtlasStore((s) => s.sliceAxis);
+  const sliceOffset = useAtlasStore((s) => s.sliceOffset);
   const hiddenStructureIds = useAtlasStore((s) => s.hiddenStructureIds);
   const selectedId = useAtlasStore((s) => s.selectedId);
   const hoveredId = useAtlasStore((s) => s.hoveredId);
@@ -402,7 +444,18 @@ export function BrainPackMesh({ packId, fileUrl, clipPlane }: BrainPackMeshProps
           effectiveMode = 'hidden';
         }
         if (isolatedId) {
-          effectiveMode = structure.id === isolatedId ? 'solid' : 'ghost';
+          if (structure.id === isolatedId) effectiveMode = 'solid';
+          else if (effectiveMode !== 'hidden') effectiveMode = 'ghost';
+        }
+        // The nuclei fill the thalamus, so its outer surface steps back when they are switched on
+        if (
+          systems.thalamic_nuclei &&
+          !studyOpen &&
+          effectiveMode === 'solid' &&
+          structure.id.endsWith('_deep_thalamus') &&
+          isolatedId !== structure.id
+        ) {
+          effectiveMode = 'ghost';
         }
 
         const isStudyPinned = pinnedId === structure.id;
@@ -421,6 +474,7 @@ export function BrainPackMesh({ packId, fileUrl, clipPlane }: BrainPackMeshProps
             isHovered={hoveredId === structure.id}
             isStudyPinned={isStudyPinned}
             clipPlane={clipPlane}
+            isCut={isCutByPlane(structure.meshNode, sliceAxis, sliceOffset)}
           />
         );
       })}

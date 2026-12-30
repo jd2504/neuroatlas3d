@@ -234,6 +234,7 @@ describe('Phase 3 M3 — Production Billing Adapter & Entitlement Gating', () =>
         brainstem_cerebellum: false,
         cranial_nerves: false,
         diencephalon: false,
+        thalamic_nuclei: false,
         basal_ganglia: false,
         limbic: false,
         ventricles: false,

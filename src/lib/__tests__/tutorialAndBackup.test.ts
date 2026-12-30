@@ -30,6 +30,7 @@ function makeView(id: string, createdAt: number, isBuiltIn = false): SavedCamera
       brainstem_cerebellum: true,
       cranial_nerves: true,
       diencephalon: true,
+      thalamic_nuclei: false,
       basal_ganglia: true,
       limbic: true,
       ventricles: true,

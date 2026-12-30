@@ -13,12 +13,12 @@ Cross-platform interactive 3D neuroanatomy atlas (Web/PWA, iOS, Android) for med
 Key directories:
 - `src/components/viewport/` — `BrainViewport.tsx`, `BrainPackMesh.tsx`, `OrientationGizmo.tsx`
 - `src/components/ui/` — `TopBar.tsx`, `LayerControlBar.tsx`, `InspectorPanel.tsx`, lazy-loaded `StudyOverlay.tsx`, `ProGateModal.tsx`, `FirstRunTutorialModal.tsx`, `BackupRestoreModal.tsx`
-- `src/data/catalog/` — 5 modular catalog files (155 structures) aggregated by `src/data/atlasCatalog.ts`
+- `src/data/catalog/` — 6 catalog files (179 structures) aggregated by `src/data/atlasCatalog.ts`
 - `src/data/` — `curatedViews.ts` (5 presets), `pathways.ts` (7 circuits), generated `generatedCameraFocus.json`, `generatedModelVersion.json`, `generatedOccludedTargets.json`
 - `src/lib/` — `fsrs.ts`, `bookmarksDb.ts`, `backupRestore.ts`, `entitlements.ts`, `sliceUtils.ts`, `clippedRaycast.ts`, `fuzzyMatch.ts`, `studyLogic.ts`, `colorPalettes.ts`, `localPreferences.ts`, `haptics.ts`
 - `src/lib/billing/` — `RevenueCatAdapter`, `StripeAdapter`, `LocalDemoAdapter`, `cache.ts` (configured via `.env.example`, public keys only)
 - `assets-pipeline/` — `build-packs.ts`, `build-icons.ts`, `build-standalone-preview.ts`, `gifti.ts`, `mesh-checks.ts`, `sources/`
-- `public/models/` — 5 Meshopt-compressed `.glb` packs + `manifest.json` (155 meshes, 121,821 tris, ~1.51 MB total)
+- `public/models/` — 5 Meshopt-compressed `.glb` packs + `manifest.json` (179 meshes, ~187k tris, ~2.2 MB total)
 - `public/sw.js` — Service worker (currently `neuroatlas-3d-v4-<build id>`; `assets-pipeline/pwa-precache.ts` adds the file list and build ID at build time)
 
 ## Critical Architectural Invariants
@@ -26,16 +26,17 @@ Key directories:
 1. **Non-mirrored coordinate space (never flip X carelessly)**
    - `assets-pipeline/gifti.ts` `mniMmToScene(xMm, yMm, zMm)` returns `[-xMm / 100, (zMm - 10) / 100, (yMm + 18) / 100]`.
    - Scene axes: `+X` = patient **Left**, `+Y` = Superior, `+Z` = Anterior (1 unit = 100 mm).
-   - Negating X makes the mapping a pure rotation (not a reflection). All 155 meshes must keep outward CCW winding (checked by `mesh-checks.ts` and `modelAssets.test.ts`).
+   - Negating X makes the mapping a pure rotation (not a reflection). All meshes must keep outward CCW winding (checked by `mesh-checks.ts` and `modelAssets.test.ts`).
    - `sliceOffset` runs in anatomical direction (Right, Superior, Anterior); always pass through `sliceOffsetToScene(axis, offset)` before comparing against scene geometry (only `sagittal` negates).
 2. **Model versioning & user data migrations**
-   - Model URLs include the content hash from `src/data/generatedModelVersion.json` (currently `ed466340a609`). Rebuild assets via `npm run build:assets` and bump `CACHE_NAME` in `public/sw.js` when shipped models or core assets change.
+   - Model URLs include the content hash from `src/data/generatedModelVersion.json` (see `generatedModelVersion.json`). Rebuild assets via `npm run build:assets` and bump `CACHE_NAME` in `public/sw.js` when shipped models or core assets change.
    - IndexedDB databases:
      - `neuroatlas_study_db` (v1, store `fsrs_cards`)
      - `neuroatlas_user_data_v1` (v2, stores `saved_views`, `structure_notes`); v1 -> v2 migrates pre-fix mirrored saved views via `migrateMirroredView`.
 3. **1:1 Manifest-to-Catalog Parity**
-   - Every `meshNode` in `public/models/manifest.json` must match an entry in `src/data/atlasCatalog.ts` (155 structures: 68 `cortex`, 31 `midbrain_brainstem`, 24 `deep_nuclei`, 16 `white_matter`, 16 `vasculature`).
+   - Every `meshNode` in `public/models/manifest.json` must match an entry in `src/data/atlasCatalog.ts` (179 structures: 68 `cortex`, 31 `midbrain_brainstem`, 48 `deep_nuclei`, 16 `white_matter`, 16 `vasculature`).
 4. **Quiz & Study Integrity**
+   - Typed answers must never match another structure, a parent region or the wrong side (`fuzzyMatch.ts`; the test compares every pair).
    - Never leak target names before answering (hover, slice panel, etc.).
    - Distractors are randomized from proximate same-hemisphere structures (`fuzzyMatch.ts`).
    - 65 structures in `generatedOccludedTargets.json` auto-ghost surroundings when highlighted.
@@ -54,10 +55,10 @@ Key directories:
 ## Known Open Issues / Technical Debt
 
 - **License & Pre-Release Notices**: Root `LICENSE` is **Proprietary (All Rights Reserved)** (`Copyright (c) 2026 Joel Deerwester`). All datasets and runtime dependencies remain strictly permissive (`THIRD_PARTY_LICENSES.md`). Verbatim BSD-3-Clause notices from `nilearn` and `MICA-MNI/ENIGMA` are complete (PR #9); before commercial/App Store release, review FreeSurfer Part B applicability, transitive JS license text packaging, and repo visibility (`jd2504/neuroatlas3d` is currently public).
-- **Schematic geometry**: The 71 hand-sculpted structures are labeled "Schematic" in the UI (`src/data/geometrySource.ts`); replacing them with atlas-derived meshes is still open. Update `isSchematic` when a shape is replaced.
-- **Coordinate labeling**: UI, docs, pipeline comments, and `manifest.json` (`coordinateSpaceNote`) now explicitly document the mixed space (`fsaverage5` cortex in MNI305, ENIGMA `sctx` without explicit header, 71 schematic shapes in approximate MNI mm). `coordinateSpace` literal stays `'MNI152_RAS_NORMALIZED'` for schema `2.0.0` compatibility.
+- **Geometry sources**: `src/data/generatedGeometrySource.json` marks each shape `atlas` (115), `template` (23, outlined by `assets-pipeline/derive_atlas_geometry.py`, not expert-validated) or `schematic` (41). Schematic vessels, nerves and tracts are fitted to the template by `fitCentreLine`; `modelAssets.test.ts` checks that placement.
+- **Coordinate space**: everything is MNI152 mm. fsaverage-space surfaces must go through `mni305ToMni152` before `mniMmToScene`.
 - **Clinical content audit**: All 155 structures audited with 119 unique FMA IDs verified live via EMBL-EBI OLS4 API, verified StatPearls citations added, clinical/synonym errors fixed, venous sinus UI labels fixed, and quiz anti-leak guards enforced. Independent medical-faculty sign-off and replacing combined-mesh entries (e.g., aqueduct + 4th ventricle, bilateral STN) remain optional future polish.
-- **Slice fidelity**: Near-slice structure list omits some structures, and cross-sections do not render distinct grey/white matter contrast.
+- **Slice fidelity**: the slice list is exact (mesh extents) and closed structures get cut faces in their own color. Cortical parcels are open patches, so grey/white matter is still not drawn on the cut.
 - **FSRS fidelity**: `src/lib/fsrs.ts` is a compact FSRS-inspired scheduler rather than full FSRS parameters.
 - **External fonts**: `IBM Plex Sans` & `JetBrains Mono` are loaded from Google Fonts in `index.html` (check offline fallback appearance).
 - **Native QA gap**: iOS and Android shells and real-device v1->v2 saved-view migration have not yet been verified on physical devices.

@@ -1,8 +1,8 @@
 {
   "schemaVersion": "2.0.0",
   "coordinateSpace": "MNI152_RAS_NORMALIZED",
-  "coordinateSpaceNote": "Mixed atlas space: fsaverage5 cortical surface uses MNI305 (GIFTI NIFTI_XFORM_TALAIRACH); ENIGMA sctx template surfaces omit an explicit transform header; 71 schematic shapes are placed in approximate MNI mm. Mapped via mniMmToScene (+X patient Left, +Y Superior, +Z Anterior; 1 unit = 100 mm).",
-  "generatedAt": "2026-12-28T16:51:17.472Z",
+  "coordinateSpaceNote": "All structures share MNI152 (2009 nonlinear asymmetric) millimetres. fsaverage5 cortex and ENIGMA subcortical surfaces are moved from MNI305 with the FreeSurfer affine; THOMAS, ATAG and CerebrA labels are native to MNI152; schematic vessels, nerves and tracts are placed by hand and fitted to the template. Mapped via mniMmToScene (+X patient Left, +Y Superior, +Z Anterior; 1 unit = 100 mm).",
+  "generatedAt": "2026-12-30T02:31:41.137Z",
   "packs": [
     {
       "id": "cortex",
@@ -81,7 +81,7 @@
         "R_ctx_transversetemporal"
       ],
       "triangleCount": 36845,
-      "byteSize": 476928,
+      "byteSize": 476876,
       "compressed": true
     },
     {
@@ -123,8 +123,8 @@
         "R_mb_substantia_nigra",
         "R_mb_sup_colliculus"
       ],
-      "triangleCount": 19304,
-      "byteSize": 309440,
+      "triangleCount": 54400,
+      "byteSize": 679060,
       "compressed": true
     },
     {
@@ -142,6 +142,18 @@
         "L_deep_pallidum",
         "L_deep_putamen",
         "L_deep_thalamus",
+        "L_thal_av",
+        "L_thal_cm",
+        "L_thal_habenula",
+        "L_thal_lgn",
+        "L_thal_md",
+        "L_thal_mgn",
+        "L_thal_mtt",
+        "L_thal_pulvinar",
+        "L_thal_va",
+        "L_thal_vla",
+        "L_thal_vlp",
+        "L_thal_vpl",
         "M_deep_fornix",
         "M_deep_fourth_ventricle",
         "M_deep_hypothalamus",
@@ -157,10 +169,22 @@
         "R_deep_lateral_ventricle",
         "R_deep_pallidum",
         "R_deep_putamen",
-        "R_deep_thalamus"
+        "R_deep_thalamus",
+        "R_thal_av",
+        "R_thal_cm",
+        "R_thal_habenula",
+        "R_thal_lgn",
+        "R_thal_md",
+        "R_thal_mgn",
+        "R_thal_mtt",
+        "R_thal_pulvinar",
+        "R_thal_va",
+        "R_thal_vla",
+        "R_thal_vlp",
+        "R_thal_vpl"
       ],
-      "triangleCount": 46016,
-      "byteSize": 349940,
+      "triangleCount": 63302,
+      "byteSize": 565500,
       "compressed": true
     },
     {
@@ -187,8 +211,8 @@
         "R_wm_optic_radiation",
         "R_wm_uncinate"
       ],
-      "triangleCount": 13104,
-      "byteSize": 329360,
+      "triangleCount": 18540,
+      "byteSize": 287020,
       "compressed": true
     },
     {
@@ -215,8 +239,8 @@
         "R_vasc_pcomm",
         "R_vasc_transverse_sinus"
       ],
-      "triangleCount": 6552,
-      "byteSize": 117204,
+      "triangleCount": 13784,
+      "byteSize": 209644,
       "compressed": true
     }
   ]

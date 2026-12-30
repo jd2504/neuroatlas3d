@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { ATLAS_STRUCTURES, STRUCTURE_BY_ID } from '../data/atlasCatalog';
+import { isPartOf } from '../data/catalog/thalamicNuclei';
 import {
   deleteSavedView,
   loadSavedViews,
@@ -355,6 +356,7 @@ export const useAtlasStore = create<AtlasStoreState>((set, get) => ({
           brainstem_cerebellum: false,
           cranial_nerves: false,
           diencephalon: false,
+          thalamic_nuclei: false,
           basal_ganglia: false,
           limbic: false,
           ventricles: false,
@@ -375,6 +377,7 @@ export const useAtlasStore = create<AtlasStoreState>((set, get) => ({
           brainstem_cerebellum: true,
           cranial_nerves: true,
           diencephalon: true,
+          thalamic_nuclei: false,
           basal_ganglia: true,
           limbic: true,
           ventricles: true,
@@ -432,6 +435,7 @@ export const useAtlasStore = create<AtlasStoreState>((set, get) => ({
               brainstem_cerebellum: false,
               cranial_nerves: false,
               diencephalon: false,
+              thalamic_nuclei: false,
               basal_ganglia: false,
               limbic: false,
               ventricles: false,
@@ -467,6 +471,7 @@ export const useAtlasStore = create<AtlasStoreState>((set, get) => ({
                 brainstem_cerebellum: true,
                 cranial_nerves: true,
                 diencephalon: true,
+                thalamic_nuclei: false,
                 basal_ganglia: true,
                 limbic: true,
                 ventricles: true,
@@ -505,6 +510,7 @@ export const useAtlasStore = create<AtlasStoreState>((set, get) => ({
                 brainstem_cerebellum: true,
                 cranial_nerves: true,
                 diencephalon: true,
+                thalamic_nuclei: false,
                 basal_ganglia: true,
                 limbic: true,
                 ventricles: true,
@@ -546,6 +552,7 @@ export const useAtlasStore = create<AtlasStoreState>((set, get) => ({
     brainstem_cerebellum: true,
     cranial_nerves: true,
     diencephalon: true,
+    thalamic_nuclei: false,
     basal_ganglia: true,
     limbic: true,
     ventricles: true,
@@ -593,7 +600,8 @@ export const useAtlasStore = create<AtlasStoreState>((set, get) => ({
             system === 'ventricles' ||
             system === 'limbic' ||
             system === 'basal_ganglia' ||
-            system === 'diencephalon') &&
+            system === 'diencephalon' ||
+            system === 'thalamic_nuclei') &&
           nextLayers.deep === 'hidden'
         ) {
           nextLayers.deep = 'solid';
@@ -1047,7 +1055,8 @@ export const useAtlasStore = create<AtlasStoreState>((set, get) => ({
     const tapped = STRUCTURE_BY_ID[tappedId];
     if (!target || !tapped) return;
 
-    const isCorrect = tappedId === state.studyTargetId;
+    const isCorrect =
+      tappedId === state.studyTargetId || isPartOf(tappedId, state.studyTargetId);
     set({
       studyFeedback: {
         correct: isCorrect,

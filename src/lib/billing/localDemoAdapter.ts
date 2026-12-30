@@ -12,7 +12,7 @@ export const DEFAULT_OFFERINGS: BillingProduct[] = [
   {
     id: 'neuroatlas_pro_monthly',
     title: 'Pro Monthly',
-    description: 'Full 155-structure atlas, 3D slicing, tissue exam mode, and FSRS flashcards.',
+    description: 'Full 179-structure atlas, 3D slicing, tissue exam mode, and FSRS flashcards.',
     priceLabel: '$6.99 / mo',
     period: 'monthly',
   },

@@ -22,7 +22,7 @@ import {
   STRUCTURE_BY_ID,
   SYSTEM_LABELS,
 } from '../../data/atlasCatalog';
-import { SCHEMATIC_NOTE, isSchematic } from '../../data/geometrySource';
+import { GEOMETRY_LABELS, geometryKind, geometryNote, isSchematic } from '../../data/geometrySource';
 import { getPathwaysForStructure } from '../../data/pathways';
 import { isVenousSinus } from '../../lib/studyLogic';
 import { useAtlasStore } from '../../store/useAtlasStore';
@@ -130,7 +130,7 @@ export function InspectorPanel() {
                 <span>/</span>
                 <span>{SYSTEM_LABELS[structure.system]}</span>
                 <code className="ontology-tag">{structure.ontologyId}</code>
-                {isSchematic(structure) && <span className="schematic-tag">Schematic</span>}
+                <span className="schematic-tag">{GEOMETRY_LABELS[geometryKind(structure)]}</span>
               </div>
               <h2 className="inspector-title">{structure.name}</h2>
               {structure.synonyms.length > 0 && (
@@ -215,7 +215,7 @@ export function InspectorPanel() {
 
           <div className="inspector-scroll">
             <p className="inspector-summary">{structure.summary}</p>
-            {isSchematic(structure) && <p className="schematic-note">{SCHEMATIC_NOTE}</p>}
+            <p className="schematic-note">{geometryNote(structure)}</p>
 
             <div className="clinical-section">
               <h3>
@@ -277,7 +277,7 @@ export function InspectorPanel() {
 
             <div className="clinical-section clinical-section--highlight">
               <h3>
-                <Stethoscope size={14} /> High-Yield Clinical Correlates
+                <Stethoscope size={14} /> Lesion & Functional Evidence
               </h3>
               <p>{structure.clinicalCorrelates}</p>
             </div>

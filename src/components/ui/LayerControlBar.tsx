@@ -32,6 +32,7 @@ const PRIMARY_LAYERS: PrimaryLayerId[] = ['cortical', 'midbrain', 'deep'];
 
 const OVERLAY_SYSTEMS: { id: AnatomicalSystemId; note: string }[] = [
   { id: 'vasculature', note: '16 Circle of Willis & Sinuses' },
+  { id: 'thalamic_nuclei', note: '12 per side (THOMAS atlas)' },
   { id: 'white_matter', note: '16 Callosum, CST & Tracts' },
   { id: 'ventricles', note: 'Lateral, 3rd & 4th Ventricles' },
   { id: 'limbic', note: 'Hippocampus, Amygdala, Fornix' },
@@ -89,7 +90,7 @@ export function LayerControlBar() {
     const active = ATLAS_STRUCTURES.filter(
       (s) => layers[s.layer] !== 'hidden' && systems[s.system],
     );
-    return findStructuresNearSlice(sliceAxis, sliceOffset, active, 0.095, 8);
+    return findStructuresNearSlice(sliceAxis, sliceOffset, active);
   }, [sliceAxis, sliceOffset, layers, systems]);
 
   const togglePopover = (target: 'systems' | 'slice' | 'views') => {
@@ -245,7 +246,7 @@ export function LayerControlBar() {
               />
               {intersectedStructures.length > 0 && !hideNames && (
                 <div className="slice-intersections">
-                  <span className="slice-int-label">At this plane:</span>
+                  <span className="slice-int-label">Cut by this plane ({intersectedStructures.length}):</span>
                   <div className="slice-int-chips">
                     {intersectedStructures.map((s) => (
                       <button

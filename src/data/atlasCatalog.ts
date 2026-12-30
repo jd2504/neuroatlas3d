@@ -2,23 +2,25 @@ import type { AtlasStructure } from '../types/anatomy';
 import { CORTICAL_STRUCTURES } from './catalog/cortical';
 import { DEEP_NUCLEI_STRUCTURES } from './catalog/deepNuclei';
 import { MIDBRAIN_BRAINSTEM_STRUCTURES } from './catalog/midbrainBrainstem';
+import { THALAMIC_NUCLEI_STRUCTURES } from './catalog/thalamicNuclei';
 import { VASCULATURE_STRUCTURES } from './catalog/vasculature';
 import { WHITE_MATTER_STRUCTURES } from './catalog/whiteMatter';
 
 /**
- * Phase 1 Comprehensive Clinical-Student Atlas (155 structures across 5 modular Meshopt GLB packs).
+ * 179 structures in 5 Meshopt GLB packs, all in MNI152 space. generatedGeometrySource.json records
+ * whether each shape comes from a published atlas, a template outline or a schematic.
  *
- * Pack breakdown:
- * - cortex.glb:             68 real fsaverage5 (MNI305) Desikan-Killiany cortical gyri (34 L + 34 R) with sulcal AO
- * - midbrain_brainstem.glb: 31 schematic midbrain nuclei, brainstem, cerebellum & Cranial Nerves I–XII
- * - deep_nuclei.glb:        24 subcortical nuclei & ventricles (16 real ENIGMA meshes + 8 schematic midline nuclei)
- * - white_matter.glb:       16 schematic commissural, projection & association white matter tracts
- * - vasculature.glb:        16 schematic Circle of Willis arteries & dural venous sinuses
+ * - cortex.glb:             68 fsaverage5 Desikan-Killiany parcels
+ * - midbrain_brainstem.glb: 31 midbrain, pons, medulla, cerebellum & cranial nerves I-XII
+ * - deep_nuclei.glb:        48 subcortical nuclei & ventricles, including 24 THOMAS thalamic labels
+ * - white_matter.glb:       16 commissural, projection & association tracts
+ * - vasculature.glb:        16 Circle of Willis arteries & dural venous sinuses
  */
 export const ATLAS_STRUCTURES: AtlasStructure[] = [
   ...CORTICAL_STRUCTURES,
   ...MIDBRAIN_BRAINSTEM_STRUCTURES,
   ...DEEP_NUCLEI_STRUCTURES,
+  ...THALAMIC_NUCLEI_STRUCTURES,
   ...WHITE_MATTER_STRUCTURES,
   ...VASCULATURE_STRUCTURES,
 ];
@@ -42,6 +44,7 @@ export const SYSTEM_LABELS: Record<AtlasStructure['system'], string> = {
   brainstem_cerebellum: 'Brainstem & Cerebellum',
   cranial_nerves: 'Cranial Nerves (I–XII)',
   diencephalon: 'Diencephalon',
+  thalamic_nuclei: 'Thalamic Nuclei',
   basal_ganglia: 'Basal Ganglia',
   limbic: 'Limbic System',
   ventricles: 'Ventricles',
