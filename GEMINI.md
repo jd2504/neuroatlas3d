@@ -48,15 +48,15 @@ Key directories:
 6. **Build, Bundle, Git Hygiene & License Constraints**
    - Keep `vite.config.ts` Rolldown `codeSplitting` groups acyclic with every JS chunk <= 500 kB and zero Vite build warnings.
    - Lazy-load conditional modals/overlays (`React.lazy` + `Suspense`) with online idle prefetch.
-   - Runtime dependencies and neuroimaging datasets must remain commercially permissive (`BSD-3-Clause`, `MIT`, `ISC`, `0BSD`, `OFL-1.1`); no GPL/LGPL/AGPL/MPL/CC-BY-SA runtime packages.
+   - Runtime dependencies and neuroimaging datasets must remain commercially permissive (`BSD-3-Clause`, `MIT`, `ISC`, `Apache-2.0`, `0BSD`, `OFL-1.1`); no GPL/LGPL/AGPL/MPL/CC-BY-SA runtime packages.
    - Keep `.agents/` in `.gitignore` (asserted by `src/lib/__tests__/buildAndCi.test.ts`).
 
 ## Known Open Issues / Technical Debt
 
-- **License & Pre-Release Notices**: Root `LICENSE` is **Proprietary (All Rights Reserved)** (`Copyright (c) 2026 Joel Deerwester`). All datasets and runtime dependencies remain strictly permissive (`THIRD_PARTY_LICENSES.md`); before commercial/App Store release, add full verbatim BSD-3-Clause copyright/disclaimer notices from `nilearn` and `MICA-MNI/ENIGMA` and review repo visibility (`jd2504/neuroatlas3d` is currently public).
+- **License & Pre-Release Notices**: Root `LICENSE` is **Proprietary (All Rights Reserved)** (`Copyright (c) 2026 Joel Deerwester`). All datasets and runtime dependencies remain strictly permissive (`THIRD_PARTY_LICENSES.md`). Verbatim BSD-3-Clause notices from `nilearn` and `MICA-MNI/ENIGMA` are complete (PR #9); before commercial/App Store release, review FreeSurfer Part B applicability, transitive JS license text packaging, and repo visibility (`jd2504/neuroatlas3d` is currently public).
 - **Schematic geometry**: The 71 hand-sculpted structures are labeled "Schematic" in the UI (`src/data/geometrySource.ts`); replacing them with atlas-derived meshes is still open. Update `isSchematic` when a shape is replaced.
-- **Coordinate labeling**: The UI now calls coordinates approximate MNI. The manifest still says `MNI152_RAS_NORMALIZED`, while the `fsaverage5` cortex uses MNI305 coordinates.
-- **Clinical content audit**: Known PR #4 backlog noted clinical text errors. The GPi, Foster Kennedy, and CN X-XII ID errors are fixed; the rest still needs expert review and references.
+- **Coordinate labeling**: UI, docs, pipeline comments, and `manifest.json` (`coordinateSpaceNote`) now explicitly document the mixed space (`fsaverage5` cortex in MNI305, ENIGMA `sctx` without explicit header, 71 schematic shapes in approximate MNI mm). `coordinateSpace` literal stays `'MNI152_RAS_NORMALIZED'` for schema `2.0.0` compatibility.
+- **Clinical content audit**: All 155 structures audited with 119 unique FMA IDs verified live via EMBL-EBI OLS4 API, verified StatPearls citations added, clinical/synonym errors fixed, venous sinus UI labels fixed, and quiz anti-leak guards enforced. Independent medical-faculty sign-off and replacing combined-mesh entries (e.g., aqueduct + 4th ventricle, bilateral STN) remain optional future polish.
 - **Slice fidelity**: Near-slice structure list omits some structures, and cross-sections do not render distinct grey/white matter contrast.
 - **FSRS fidelity**: `src/lib/fsrs.ts` is a compact FSRS-inspired scheduler rather than full FSRS parameters.
 - **External fonts**: `IBM Plex Sans` & `JetBrains Mono` are loaded from Google Fonts in `index.html` (check offline fallback appearance).

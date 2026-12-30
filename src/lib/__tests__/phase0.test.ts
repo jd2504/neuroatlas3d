@@ -132,7 +132,7 @@ describe('Freemium Entitlement Gate', () => {
   });
 });
 
-describe('Phase 2: Curated Views, Neural Pathways, MNI Slicing & Color-Safe Palette', () => {
+describe('Phase 2: Curated Views, Neural Pathways, Approximate MNI Slicing & Color-Safe Palette', () => {
   it('validates all curated 3D views and interactive neural pathway node IDs exist in catalog', () => {
     expect(CURATED_VIEWS.length).toBeGreaterThanOrEqual(5);
     for (const view of CURATED_VIEWS) {
@@ -153,7 +153,7 @@ describe('Phase 2: Curated Views, Neural Pathways, MNI Slicing & Color-Safe Pale
     );
   });
 
-  it('formats authentic MNI152 slice coordinates and locates structures near the active slice plane', () => {
+  it('formats approximate MNI slice coordinates and locates structures near the active slice plane', () => {
     expect(formatMniSliceCoordinate('axial', -0.17)).toBe('Z = -7 mm (MNI)');
     expect(formatMniSliceCoordinate('coronal', 0.18)).toBe('Y = +0 mm (MNI)');
     expect(formatMniSliceCoordinate('sagittal', -0.2)).toBe('X = -20 mm (MNI)');

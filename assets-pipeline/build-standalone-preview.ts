@@ -142,7 +142,7 @@ async function main() {
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>NeuroAtlas 3D — Real fsaverage5 + ENIGMA 155-Structure Interactive Preview</title>
+  <title>NeuroAtlas 3D — 155-Structure Interactive Preview (84 Imaging + 71 Schematic)</title>
   <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
   <style>
     html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; }
@@ -178,7 +178,7 @@ async function main() {
       <div class="w-7 h-7 rounded-lg border border-[var(--border)] bg-[var(--background)] flex items-center justify-center text-xs font-bold text-[var(--primary)]">NA</div>
       <div class="leading-tight">
         <div class="text-sm font-semibold tracking-tight">NeuroAtlas 3D</div>
-        <div class="text-xs text-[var(--muted-foreground)] hidden sm:block">155 Structures · Real fsaverage5 + ENIGMA</div>
+        <div class="text-xs text-[var(--muted-foreground)] hidden sm:block">155 Structures · 84 fsaverage5/ENIGMA + 71 Schematic</div>
       </div>
     </div>
 
@@ -384,14 +384,14 @@ async function main() {
       state.cam.gTx = target[0]; state.cam.gTy = target[1]; state.cam.gTz = target[2];
     }
     function formatMni(axis, off) {
-      if (axis === 'axial') { const z = Math.round(off * 100 + 10); return \`Z = \${z >= 0 ? '+' : ''}\${z} mm (MNI)\`; }
-      if (axis === 'coronal') { const y = Math.round(off * 100 - 18); return \`Y = \${y >= 0 ? '+' : ''}\${y} mm (MNI)\`; }
-      if (axis === 'sagittal') { const x = Math.round(off * 100); return \`X = \${x >= 0 ? '+' : ''}\${x} mm (MNI)\`; }
+      if (axis === 'axial') { const z = Math.round(off * 100 + 10); return \`Z = \${z >= 0 ? '+' : ''}\${z} mm (approx. MNI)\`; }
+      if (axis === 'coronal') { const y = Math.round(off * 100 - 18); return \`Y = \${y >= 0 ? '+' : ''}\${y} mm (approx. MNI)\`; }
+      if (axis === 'sagittal') { const x = Math.round(off * 100); return \`X = \${x >= 0 ? '+' : ''}\${x} mm (approx. MNI)\`; }
       return 'Off';
     }
 
     // =========================================================================
-    // WEBGL1 ENGINE RENDERING REAL FSAVERAGE5 + ENIGMA MESHES WITH SULCAL AO
+    // WEBGL1 ENGINE RENDERING 84 FSAVERAGE5/ENIGMA + 71 SCHEMATIC MESHES
     // =========================================================================
     const canvas = document.getElementById('glCanvas');
     const gl = canvas.getContext('webgl', { antialias: true, alpha: true });
@@ -451,7 +451,7 @@ async function main() {
         float d3 = max(dot(N, L3), 0.0);
         vec3 H = normalize(L1 + V);
         float spec = pow(max(dot(N, H), 0.0), 26.0) * 0.14;
-        // Hemisphere ambient + 3-point medical studio lighting multiplied by real fsaverage5 sulcal AO
+        // Hemisphere ambient + 3-point medical studio lighting multiplied by baked AO (sulcal AO on fsaverage5)
         vec3 lit = uColor * vAO * (0.30 + 0.72 * d1 + 0.34 * d2 + 0.18 * d3) + vec3(spec) * vAO + uEmissive;
         gl_FragColor = vec4(lit, 1.0);
       }
@@ -910,7 +910,7 @@ async function main() {
               <h2 class="text-sm font-semibold">Anatomical Index</h2>
               <span class="font-mono text-[11px] px-2 py-0.5 rounded-full bg-[var(--background)] text-[var(--muted-foreground)]">\${shown.length} shown</span>
             </div>
-            <p class="text-[var(--muted-foreground)] mt-0.5">Real fsaverage5 cortical gyri + ENIGMA subcortical meshes. Tap any structure or open Views.</p>
+            <p class="text-[var(--muted-foreground)] mt-0.5">84 fsaverage5/ENIGMA meshes + 71 schematic shapes. Tap any structure or open Views.</p>
           </div>
           <div class="grid grid-cols-3 gap-1.5">
             \${['cortical', 'midbrain', 'deep'].map((l) => \`<button data-blayer="\${l}" class="h-8 rounded-lg capitalize font-medium border \${state.browseLayer === l ? 'border-[var(--primary)] text-[var(--primary)]' : 'border-[var(--border)] text-[var(--muted-foreground)]'} bg-[var(--background)]">\${l}</button>\`).join('')}
@@ -1009,8 +1009,8 @@ async function main() {
   fs.mkdirSync(path.dirname(OUT_HTML), { recursive: true });
   fs.writeFileSync(OUT_HTML, html, 'utf8');
   console.log(
-    `Built self-contained real fsaverage5 + ENIGMA preview: ${OUT_HTML}\n` +
-      `  • ${packed.meta.length} real meshes | ${packed.totalTris} triangles | ${(
+    `Built self-contained preview (84 fsaverage5/ENIGMA + 71 schematic): ${OUT_HTML}\n` +
+      `  • ${packed.meta.length} meshes | ${packed.totalTris} triangles | ${(
         Buffer.byteLength(html, 'utf8') / 1024
       ).toFixed(1)} KB total HTML`,
   );

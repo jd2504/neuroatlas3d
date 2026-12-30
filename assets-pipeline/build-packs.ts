@@ -31,7 +31,7 @@ const VERSION_OUT = path.resolve(process.cwd(), 'src/data/generatedModelVersion.
 const OCCLUDED_OUT = path.resolve(process.cwd(), 'src/data/generatedOccludedTargets.json');
 
 // ============================================================================
-// GEOMETRY UTILITIES (MNI152 mm -> Three.js Y-up scene + Vertex AO Baking)
+// GEOMETRY UTILITIES (approx. MNI mm -> Three.js Y-up scene + Vertex AO Baking)
 // ============================================================================
 
 function ensureVertexColorAO(geo: THREE.BufferGeometry, aoFn?: (x: number, y: number, z: number) => number): THREE.BufferGeometry {
@@ -67,7 +67,7 @@ function mergeClean(geos: THREE.BufferGeometry[]): THREE.BufferGeometry {
 }
 
 /**
- * Builds a smooth ellipsoid in MNI152 millimeter space (X=R, Y=A, Z=S) and maps to scene coordinates.
+ * Builds a smooth ellipsoid in approximate MNI millimeter space (X=R, Y=A, Z=S) and maps to scene coordinates.
  */
 function createMniEllipsoid(opts: {
   centerMm: [number, number, number];
@@ -121,7 +121,7 @@ function createMniEllipsoid(opts: {
 }
 
 /**
- * Builds a closed watertight tube along MNI152 millimeter control points (X=R, Y=A, Z=S).
+ * Builds a closed watertight tube along approximate MNI millimeter control points (X=R, Y=A, Z=S).
  */
 function createMniTube(
   pointsMm: [number, number, number][],
@@ -354,7 +354,7 @@ function buildCortexPack(): Record<string, THREE.BufferGeometry> {
 // ============================================================================
 
 function buildMidbrainBrainstemPack(): Record<string, THREE.BufferGeometry> {
-  // Coordinates in MNI152 mm (X=Right, Y=Anterior, Z=Superior) co-registered to real fsaverage5 & sctx
+  // Schematic coordinates in approx. MNI mm (X=Right, Y=Anterior, Z=Superior) co-registered to fsaverage5 (MNI305) & ENIGMA sctx
   const meshes: Record<string, THREE.BufferGeometry> = {
     // Midbrain (12)
     M_mb_tegmentum: createMniEllipsoid({ centerMm: [0, -24, -10], radiusMm: [11, 9, 10], detail: 22 }),
@@ -501,7 +501,7 @@ function buildDeepNucleiPack(): Record<string, THREE.BufferGeometry> {
 }
 
 // ============================================================================
-// PACK 4: WHITE MATTER TRACTS (16 STRUCTURES IN MNI152 mm)
+// PACK 4: WHITE MATTER TRACTS (16 SCHEMATIC STRUCTURES IN approx. MNI mm)
 // ============================================================================
 
 function buildWhiteMatterPack(): Record<string, THREE.BufferGeometry> {
@@ -810,6 +810,8 @@ async function main() {
   const manifest: AtlasManifest = {
     schemaVersion: '2.0.0',
     coordinateSpace: 'MNI152_RAS_NORMALIZED',
+    coordinateSpaceNote:
+      'Mixed atlas space: fsaverage5 cortical surface uses MNI305 (GIFTI NIFTI_XFORM_TALAIRACH); ENIGMA sctx template surfaces omit an explicit transform header; 71 schematic shapes are placed in approximate MNI mm. Mapped via mniMmToScene (+X patient Left, +Y Superior, +Z Anterior; 1 unit = 100 mm).',
     generatedAt: new Date().toISOString(),
     packs,
   };

@@ -22,7 +22,13 @@ import {
 import { createInitialCard, formatIntervalPreview } from '../../lib/fsrs';
 import { evaluateAnatomyAnswer, generateSmartDistractors } from '../../lib/fuzzyMatch';
 import { SCHEMATIC_NOTE, isSchematic } from '../../data/geometrySource';
-import { MASTERY_STREAK, isQuestionOpen, summarizeMastery } from '../../lib/studyLogic';
+import {
+  MASTERY_STREAK,
+  formatSafeStudyHint,
+  isQuestionOpen,
+  isVenousSinus,
+  summarizeMastery,
+} from '../../lib/studyLogic';
 import { useAtlasStore } from '../../store/useAtlasStore';
 import type { FsrsRating, PrimaryLayerId, StudyMode } from '../../types/anatomy';
 
@@ -349,7 +355,7 @@ export function StudyOverlay() {
             <h3 className="study-target-name">{target.name}</h3>
             {studyHintShown && (
               <div className="study-hint-box">
-                <strong>Hint:</strong> {LAYER_LABELS[target.layer]} · {SYSTEM_LABELS[target.system]} — Blood supply: {target.bloodSupply}
+                <strong>Hint:</strong> {LAYER_LABELS[target.layer]} · {SYSTEM_LABELS[target.system]} — {formatSafeStudyHint(target, 'find_on_model')}
               </div>
             )}
             <div className="study-btn-row">
@@ -382,11 +388,12 @@ export function StudyOverlay() {
               <HelpCircle size={13} /> Clinical Vignette — Tap the lesion site in 3D
             </p>
             <blockquote className="vignette-box">
-              {target.vignettePrompt ?? target.clinicalCorrelates}
+              {target.vignettePrompt ??
+                'No curated vignette is available for this structure yet. Switch to Pin & Identify or Flashcards, or tap Show Lesion.'}
             </blockquote>
             {studyHintShown && (
               <div className="study-hint-box">
-                <strong>Hint:</strong> Look in the <strong>{LAYER_LABELS[target.layer]}</strong> layer ({SYSTEM_LABELS[target.system]}). Vascular territory: {target.bloodSupply}
+                <strong>Hint:</strong> Look in the <strong>{LAYER_LABELS[target.layer]}</strong> layer ({SYSTEM_LABELS[target.system]}). {formatSafeStudyHint(target, 'clinical_vignette')}
               </div>
             )}
             <div className="study-btn-row">
@@ -440,7 +447,8 @@ export function StudyOverlay() {
                   <strong>Function:</strong> {target.function}
                 </p>
                 <p className="flashcard-detail">
-                  <strong>Blood supply:</strong> {target.bloodSupply}
+                  <strong>{isVenousSinus(target) ? 'Venous Outflow / Drainage:' : 'Blood supply:'}</strong>{' '}
+                  {target.bloodSupply}
                 </p>
                 <p className="flashcard-detail">
                   <strong>Clinical:</strong> {target.clinicalCorrelates}

@@ -49,6 +49,7 @@ export interface AtlasStructure {
   pathways: string;
   clinicalCorrelates: string;
   vignettePrompt?: string;
+  references?: string[];
   cameraFocus: CameraFocusPreset;
 }
 
@@ -67,6 +68,7 @@ export interface PackManifestEntry {
 export interface AtlasManifest {
   schemaVersion: string;
   coordinateSpace: 'MNI152_RAS_NORMALIZED';
+  coordinateSpaceNote?: string;
   generatedAt: string;
   packs: PackManifestEntry[];
 }

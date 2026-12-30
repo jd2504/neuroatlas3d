@@ -9,11 +9,11 @@ import { WHITE_MATTER_STRUCTURES } from './catalog/whiteMatter';
  * Phase 1 Comprehensive Clinical-Student Atlas (155 structures across 5 modular Meshopt GLB packs).
  *
  * Pack breakdown:
- * - cortex.glb:             68 real fsaverage5 Desikan-Killiany cortical gyri (34 L + 34 R) with sulcal AO
- * - midbrain_brainstem.glb: 31 midbrain nuclei, brainstem, cerebellum & Cranial Nerves I–XII
- * - deep_nuclei.glb:        24 subcortical nuclei & ventricles (16 real ENIGMA meshes + 8 midline nuclei)
- * - white_matter.glb:       16 commissural, projection & association white matter tracts
- * - vasculature.glb:        16 Circle of Willis arteries & dural venous sinuses
+ * - cortex.glb:             68 real fsaverage5 (MNI305) Desikan-Killiany cortical gyri (34 L + 34 R) with sulcal AO
+ * - midbrain_brainstem.glb: 31 schematic midbrain nuclei, brainstem, cerebellum & Cranial Nerves I–XII
+ * - deep_nuclei.glb:        24 subcortical nuclei & ventricles (16 real ENIGMA meshes + 8 schematic midline nuclei)
+ * - white_matter.glb:       16 schematic commissural, projection & association white matter tracts
+ * - vasculature.glb:        16 schematic Circle of Willis arteries & dural venous sinuses
  */
 export const ATLAS_STRUCTURES: AtlasStructure[] = [
   ...CORTICAL_STRUCTURES,

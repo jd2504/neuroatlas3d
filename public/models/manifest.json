@@ -1,6 +1,7 @@
 {
   "schemaVersion": "2.0.0",
   "coordinateSpace": "MNI152_RAS_NORMALIZED",
+  "coordinateSpaceNote": "Mixed atlas space: fsaverage5 cortical surface uses MNI305 (GIFTI NIFTI_XFORM_TALAIRACH); ENIGMA sctx template surfaces omit an explicit transform header; 71 schematic shapes are placed in approximate MNI mm. Mapped via mniMmToScene (+X patient Left, +Y Superior, +Z Anterior; 1 unit = 100 mm).",
   "generatedAt": "2026-12-28T16:51:17.472Z",
   "packs": [
     {

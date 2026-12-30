@@ -864,6 +864,17 @@ button:disabled {
   color: var(--accent-sky);
 }
 
+.inspector-references {
+  margin: 0;
+  padding-left: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--text-secondary);
+}
+
 /* Anatomical Index Browser (Idle State) */
 .browser-header {
   padding: 16px 16px 12px;
@@ -2249,14 +2260,26 @@ kbd {
   }
 }
 
-@media (max-width: 350px) {
+@media (max-width: 390px) {
+  .hide-compact-phone {
+    display: none;
+  }
+
   .top-actions {
     gap: 4px;
   }
 
   .top-actions .action-btn,
   .top-actions .tier-btn {
-    min-width: 34px;
+    min-width: 38px;
     padding: 0 8px;
+  }
+}
+
+@media (max-width: 350px) {
+  .top-actions .action-btn,
+  .top-actions .tier-btn {
+    min-width: 36px;
+    padding: 0 7px;
   }
 }

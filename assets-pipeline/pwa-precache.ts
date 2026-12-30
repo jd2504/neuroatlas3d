@@ -8,12 +8,13 @@ import path from 'node:path';
  */
 export function listPrecacheUrls(distDir: string, modelVersion: string): string[] {
   const assets = fs
-    .readdirSync(path.join(distDir, 'assets'))
-    .map((file) => `/assets/${file}`);
+    .readdirSync(path.join(distDir, 'assets'), { withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => `/assets/${entry.name}`);
   const models = fs
-    .readdirSync(path.join(distDir, 'models'))
-    .filter((file) => file.endsWith('.glb') || file === 'manifest.json')
-    .map((file) => `/models/${file}?v=${modelVersion}`);
+    .readdirSync(path.join(distDir, 'models'), { withFileTypes: true })
+    .filter((entry) => entry.isFile() && (entry.name.endsWith('.glb') || entry.name === 'manifest.json'))
+    .map((entry) => `/models/${entry.name}?v=${modelVersion}`);
   return [...assets, ...models].sort();
 }
 
@@ -25,18 +26,35 @@ export function injectPrecache(swSource: string, urls: string[], buildId: string
     throw new Error('public/sw.js is missing the BUILD_ID or BUILD_ASSETS line');
   }
   return swSource
-    .replace(idLine, `const BUILD_ID = '${buildId}';`)
-    .replace(listLine, `const BUILD_ASSETS = ${JSON.stringify(urls)};`);
+    .replace(idLine, () => `const BUILD_ID = '${buildId}';`)
+    .replace(listLine, () => `const BUILD_ASSETS = ${JSON.stringify(urls)};`);
 }
 
 export function writePrecache(distDir: string, versionFile: string): void {
   const { version } = JSON.parse(fs.readFileSync(versionFile, 'utf8')) as { version: string };
   const urls = listPrecacheUrls(distDir, version);
-  const buildId = createHash('sha256')
-    .update(fs.readFileSync(path.join(distDir, 'index.html')))
-    .update(urls.join())
-    .digest('hex')
-    .slice(0, 12);
   const swPath = path.join(distDir, 'sw.js');
-  fs.writeFileSync(swPath, injectPrecache(fs.readFileSync(swPath, 'utf8'), urls, buildId));
+  const swSource = fs.readFileSync(swPath, 'utf8');
+  const hash = createHash('sha256');
+  hash.update(fs.readFileSync(path.join(distDir, 'index.html')));
+  hash.update(swSource);
+  // Hash core static assets and every precached build/model asset (including manifest.json)
+  // so edits to manifest.json, icons, manifest.webmanifest, or sw.js bust BUILD_ID even when GLBs stay identical.
+  for (const rel of ['/manifest.webmanifest', '/icons/favicon.svg', '/icons/icon-192.png', '/icons/icon-512.png']) {
+    const filePath = path.join(distDir, rel.slice(1));
+    if (fs.existsSync(filePath) && fs.statSync(filePath).isFile()) {
+      hash.update(rel);
+      hash.update(fs.readFileSync(filePath));
+    }
+  }
+  for (const url of urls) {
+    hash.update(url);
+    const relPath = url.split('?')[0].slice(1);
+    const filePath = path.join(distDir, relPath);
+    if (fs.existsSync(filePath) && fs.statSync(filePath).isFile()) {
+      hash.update(fs.readFileSync(filePath));
+    }
+  }
+  const buildId = hash.digest('hex').slice(0, 12);
+  fs.writeFileSync(swPath, injectPrecache(swSource, urls, buildId));
 }
