@@ -64,37 +64,51 @@ describe('Phase 3 M2 — PWA & Native Icons + Splash Screens', () => {
     expect(html).toContain('apple-mobile-web-app-capable');
   });
 
-  it('provides public/sw.js v4 with icon/manifest caching and offline navigation fallback', () => {
+  it('provides public/sw.js v4 with icon/manifest caching, manifest reload, and offline navigation fallback', () => {
     const sw = readFileSync(resolve(ROOT, 'public/sw.js'), 'utf8');
     expect(sw).toContain('const CACHE_NAME = `neuroatlas-3d-v4-${BUILD_ID}`');
+    expect(sw).toContain("url.startsWith('/models/manifest.json')");
+    expect(sw).toContain("cache: 'reload'");
     expect(sw).toContain('/icons/');
     expect(sw).toContain('/manifest.webmanifest');
     expect(sw).toContain("req.mode === 'navigate'");
   });
 
-  it('saves every script and model for offline use on the first visit', () => {
+  it('saves every script and model for offline use on the first visit and busts BUILD_ID when manifest.json changes', () => {
     const dist = mkdtempSync(join(tmpdir(), 'neuroatlas-dist-'));
     try {
       mkdirSync(join(dist, 'assets'));
+      mkdirSync(join(dist, 'assets/nested-dir'));
       mkdirSync(join(dist, 'models'));
       writeFileSync(join(dist, 'index.html'), '<html></html>');
-      writeFileSync(join(dist, 'assets/index-abc.js'), '');
+      writeFileSync(join(dist, 'assets/index-abc.js'), 'console.log(1);');
       writeFileSync(join(dist, 'assets/index-abc.css'), '');
-      writeFileSync(join(dist, 'models/cortex.glb'), '');
-      writeFileSync(join(dist, 'models/manifest.json'), '{}');
+      writeFileSync(join(dist, 'models/cortex.glb'), 'glb');
+      writeFileSync(join(dist, 'models/manifest.json'), '{"v":1}');
       writeFileSync(join(dist, 'sw.js'), readFileSync(resolve(ROOT, 'public/sw.js')));
       writePrecache(dist, resolve(ROOT, 'src/data/generatedModelVersion.json'));
 
-      const sw = readFileSync(join(dist, 'sw.js'), 'utf8');
+      const sw1 = readFileSync(join(dist, 'sw.js'), 'utf8');
       for (const url of [
         '/assets/index-abc.js',
         '/assets/index-abc.css',
         `/models/cortex.glb?v=${modelVersion.version}`,
         `/models/manifest.json?v=${modelVersion.version}`,
       ]) {
-        expect(sw).toContain(`"${url}"`);
+        expect(sw1).toContain(`"${url}"`);
       }
-      expect(sw).toMatch(/const BUILD_ID = '[0-9a-f]{12}';/);
+      expect(sw1).not.toContain('nested-dir');
+      const id1 = sw1.match(/const BUILD_ID = '([0-9a-f]{12})';/)?.[1];
+      expect(id1).toBeTruthy();
+
+      // Updating manifest.json alone must produce a new BUILD_ID
+      writeFileSync(join(dist, 'models/manifest.json'), '{"v":2}');
+      writeFileSync(join(dist, 'sw.js'), readFileSync(resolve(ROOT, 'public/sw.js')));
+      writePrecache(dist, resolve(ROOT, 'src/data/generatedModelVersion.json'));
+      const sw2 = readFileSync(join(dist, 'sw.js'), 'utf8');
+      const id2 = sw2.match(/const BUILD_ID = '([0-9a-f]{12})';/)?.[1];
+      expect(id2).toBeTruthy();
+      expect(id2).not.toBe(id1);
     } finally {
       rmSync(dist, { recursive: true, force: true });
     }

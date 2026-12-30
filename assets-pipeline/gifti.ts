@@ -73,8 +73,10 @@ export function loadGiftiShape(filePath: string): Float32Array {
 }
 
 /**
- * Converts MNI152 RAS millimeter coordinates (X=Right, Y=Anterior, Z=Superior)
+ * Converts approximate MNI RAS millimeter coordinates (X=Right, Y=Anterior, Z=Superior)
  * into normalized Three.js Y-up scene coordinates (1 unit = 100 mm, centered near brain centroid).
+ * Note: fsaverage5 cortical surfaces use MNI305 (GIFTI-tagged NIFTI_XFORM_TALAIRACH); schematic
+ * shapes are placed in approximate MNI152 mm aligned to the same scene frame.
  *
  * Scene axes: +X = patient LEFT, +Y = Superior, +Z = Anterior (the glTF "+Z forward" convention).
  * X must be negated: swapping Y and Z alone is a reflection (determinant -1) and mirrors the brain.

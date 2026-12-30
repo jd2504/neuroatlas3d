@@ -237,7 +237,11 @@ function pickNextStudyStructure(
     }
     return true;
   });
-  const pool = candidates.length > 0 ? candidates : ATLAS_STRUCTURES;
+  const fallbackPool =
+    mode === 'clinical_vignette'
+      ? ATLAS_STRUCTURES.filter((s) => Boolean(s.vignettePrompt))
+      : ATLAS_STRUCTURES;
+  const pool = candidates.length > 0 ? candidates : fallbackPool;
   const filtered = pool.length > 1 && excludeId ? pool.filter((s) => s.id !== excludeId) : pool;
 
   filtered.sort((a, b) => {
@@ -961,8 +965,13 @@ export const useAtlasStore = create<AtlasStoreState>((set, get) => ({
     const state = get();
     if (!state.requireFeature('study_suite')) return;
     const activeMode = mode ?? state.studyMode;
+    const validInitial =
+      initialStructureId &&
+      (activeMode !== 'clinical_vignette' || Boolean(STRUCTURE_BY_ID[initialStructureId]?.vignettePrompt))
+        ? initialStructureId
+        : undefined;
     const targetId =
-      initialStructureId ??
+      validInitial ??
       pickNextStudyStructure(activeMode, state.studyFilterLayer, state.studyDueOnly, state.fsrsCards);
     set({
       ...startStudyCard(state, activeMode, targetId),

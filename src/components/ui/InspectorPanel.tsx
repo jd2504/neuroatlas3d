@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import {
   Activity,
+  BookOpen,
   Bookmark,
   ChevronDown,
   ChevronUp,
@@ -23,6 +24,7 @@ import {
 } from '../../data/atlasCatalog';
 import { SCHEMATIC_NOTE, isSchematic } from '../../data/geometrySource';
 import { getPathwaysForStructure } from '../../data/pathways';
+import { isVenousSinus } from '../../lib/studyLogic';
 import { useAtlasStore } from '../../store/useAtlasStore';
 import type { AnatomicalSystemId, PrimaryLayerId } from '../../types/anatomy';
 
@@ -224,7 +226,8 @@ export function InspectorPanel() {
 
             <div className="clinical-section">
               <h3>
-                <Droplets size={14} /> Blood Supply
+                <Droplets size={14} />{' '}
+                {isVenousSinus(structure) ? 'Venous Outflow / Drainage' : 'Blood Supply'}
               </h3>
               <p>{structure.bloodSupply}</p>
             </div>
@@ -278,6 +281,19 @@ export function InspectorPanel() {
               </h3>
               <p>{structure.clinicalCorrelates}</p>
             </div>
+
+            {structure.references && structure.references.length > 0 && (
+              <div className="clinical-section">
+                <h3>
+                  <BookOpen size={14} /> References
+                </h3>
+                <ul className="inspector-references">
+                  {structure.references.map((ref) => (
+                    <li key={ref}>{ref}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
 
             <div className="clinical-section">
               <h3>

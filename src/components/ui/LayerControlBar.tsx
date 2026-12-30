@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { ATLAS_STRUCTURES, LAYER_LABELS, SYSTEM_LABELS } from '../../data/atlasCatalog';
 import { CURATED_VIEWS } from '../../data/curatedViews';
+import { isSchematic } from '../../data/geometrySource';
 import { triggerLightImpact } from '../../lib/haptics';
 import { isQuestionOpen } from '../../lib/studyLogic';
 import { findStructuresNearSlice, formatMniSliceCoordinate } from '../../lib/sliceUtils';
@@ -251,9 +252,11 @@ export function LayerControlBar() {
                         key={s.id}
                         type="button"
                         className="mini-chip"
+                        title={isSchematic(s) ? `${s.name} (Schematic)` : s.name}
                         onClick={() => searchRevealStructure(s.id)}
                       >
                         {s.name}
+                        {isSchematic(s) ? ' · Schematic' : ''}
                       </button>
                     ))}
                   </div>

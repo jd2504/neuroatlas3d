@@ -146,6 +146,7 @@ export function TopBar({ searchInputRef }: TopBarProps) {
           className="action-btn"
           onClick={openTutorial}
           title="Open interactive gesture & workflow guide (?)"
+          aria-label="Open gesture and workflow guide"
         >
           <HelpCircle size={14} />
           <span className="hide-xs">Guide</span>
@@ -157,6 +158,7 @@ export function TopBar({ searchInputRef }: TopBarProps) {
           className="action-btn"
           onClick={openBackupModal}
           title="Export or restore offline JSON backup"
+          aria-label="Export or restore offline backup"
         >
           <Database size={14} />
           <span className="hide-xs">Backup</span>
@@ -172,6 +174,13 @@ export function TopBar({ searchInputRef }: TopBarProps) {
               ? 'Toggle shading: Atlas ↔ Okabe-Ito Color-Safe (T)'
               : 'Cycle shading: Atlas → Realistic Tissue → Color-Safe (T)'
           }
+          aria-label={`Cycle shading mode (current: ${
+            shadingMode === 'tissue'
+              ? 'Tissue'
+              : shadingMode === 'colorblind'
+                ? 'Color-Safe'
+                : 'Atlas'
+          })`}
         >
           <Palette size={14} />
           <span className="hide-xs">
@@ -189,9 +198,10 @@ export function TopBar({ searchInputRef }: TopBarProps) {
           className={`action-btn ${studyOpen ? 'action-btn--active' : ''}`}
           onClick={() => (studyOpen ? closeStudy() : openStudy())}
           title="Open Interactive Study & FSRS Flashcards"
+          aria-label={studyOpen ? 'Exit study mode' : 'Open study and flashcards'}
         >
           {tier === 'free' ? <Lock size={13} /> : <GraduationCap size={15} />}
-          <span>Study</span>
+          <span className="hide-compact-phone">Study</span>
         </button>
 
         <button
@@ -209,6 +219,13 @@ export function TopBar({ searchInputRef }: TopBarProps) {
             canToggleDemoTier
               ? `Toggle Free vs Pro tier preview (${billingProviderLabel})`
               : `${tier === 'pro' ? 'Manage NeuroAtlas Pro' : 'Upgrade to NeuroAtlas Pro'} (${billingProviderLabel})`
+          }
+          aria-label={
+            canToggleDemoTier
+              ? `Toggle Free vs Pro preview (current: ${tier === 'pro' ? 'Pro' : 'Free'})`
+              : tier === 'pro'
+                ? 'Manage NeuroAtlas Pro'
+                : 'Upgrade to NeuroAtlas Pro'
           }
         >
           <Sparkles size={13} />

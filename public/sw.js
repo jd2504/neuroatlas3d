@@ -17,7 +17,11 @@ self.addEventListener('install', (event) => {
     caches.open(CACHE_NAME).then((cache) =>
       Promise.all([
         cache.addAll(CORE_ASSETS.map((url) => new Request(url, { cache: 'reload' }))),
-        cache.addAll(BUILD_ASSETS),
+        cache.addAll(
+          BUILD_ASSETS.map((url) =>
+            url.startsWith('/models/manifest.json') ? new Request(url, { cache: 'reload' }) : url,
+          ),
+        ),
       ]),
     ),
   );

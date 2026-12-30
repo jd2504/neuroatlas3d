@@ -53,3 +53,73 @@ export function summarizeMastery(
   }
   return { mastered, learning, total: structures.length };
 }
+
+/** True for dural venous sinuses whose bloodSupply field describes venous outflow/drainage. */
+export function isVenousSinus(structure: Pick<AtlasStructure, 'id' | 'system'>): boolean {
+  return structure.system === 'vasculature' && /sinus/i.test(structure.id);
+}
+
+const STOP_WORDS = new Set([
+  'left', 'right', 'anterior', 'posterior', 'superior', 'inferior', 'medial', 'lateral',
+  'middle', 'central', 'dorsal', 'ventral', 'rostral', 'caudal', 'gyrus', 'cortex', 'lobe',
+  'lobule', 'sulcus', 'nerve', 'tract', 'nucleus', 'nuclei', 'bundle', 'fasciculus', 'loop',
+  'body', 'ganglion', 'system', 'region', 'area', 'part', 'limb', 'gray', 'grey', 'white',
+  'matter', 'artery', 'arteries', 'sinus', 'vein', 'veins', 'ventricle', 'horn', 'branch',
+  'branches', 'primary', 'cranial', 'internal', 'external', 'basal', 'deep', 'upper', 'lower',
+  'brodmann', 'area', 'segment', 'zone', 'pars', 'banks',
+]);
+
+function extractLeakStems(structure: AtlasStructure): string[] {
+  const texts = [structure.name, ...structure.synonyms];
+  const stems = new Set<string>();
+  for (const text of texts) {
+    for (const raw of text.toLowerCase().split(/[^a-z0-9]+/)) {
+      if (raw.length < 5 || STOP_WORDS.has(raw)) continue;
+      stems.add(raw.slice(0, 5));
+    }
+  }
+  return [...stems];
+}
+
+/**
+ * Formats a non-leaking vascular/location hint for Find on 3D and Clinical Vignette modes.
+ * - For vasculature entries, omits bloodSupply/drainage verbatim so parent/adjacent vessels never leak.
+ * - For other entries, strips parenthetical branch details, hemisphere words (in vignettes),
+ *   and any clause sharing a 5+ character stem with the target name or synonyms.
+ */
+export function formatSafeStudyHint(target: AtlasStructure, mode: StudyMode): string {
+  if (target.system === 'vasculature') {
+    return isVenousSinus(target)
+      ? 'Dural venous drainage channel.'
+      : 'Major cerebral arterial territory / Circle of Willis vessel.';
+  }
+
+  let territory = target.bloodSupply;
+  // Remove parenthetical branch names (e.g., "(paracentral branch)", "(angular branch)")
+  territory = territory.replace(/\s*\([^)]*\)/g, '');
+  // Remove hemisphere labels during vignette mode so laterality must be deduced clinically
+  if (mode === 'clinical_vignette') {
+    territory = territory.replace(/\b(left|right)\s+/gi, '');
+  }
+
+  const stems = extractLeakStems(target);
+  const containsLeak = stems.some((stem) =>
+    territory
+      .toLowerCase()
+      .split(/[^a-z0-9]+/)
+      .some((w) => w.length >= 5 && w.includes(stem)),
+  );
+
+  if (containsLeak) {
+    const majorVessels = ['ACA', 'MCA', 'PCA', 'PICA', 'AICA', 'SCA', 'ICA', 'PComm', 'AComm', 'basilar', 'vertebral', 'anterior choroidal', 'lenticulostriate', 'Heubner', 'ophthalmic', 'stylomastoid', 'labyrinthine'];
+    const matched = majorVessels.filter((v) =>
+      new RegExp(`\\b${v}\\b`, 'i').test(target.bloodSupply),
+    );
+    if (matched.length > 0) {
+      return `Major arterial territory: ${[...new Set(matched.map((v) => v.toUpperCase() === v ? v : v.charAt(0).toUpperCase() + v.slice(1)))].slice(0, 2).join(' / ')}.`;
+    }
+    return 'Vascular territory withheld to avoid naming the target.';
+  }
+
+  return `Vascular territory: ${territory.replace(/\s{2,}/g, ' ').trim()}`;
+}
