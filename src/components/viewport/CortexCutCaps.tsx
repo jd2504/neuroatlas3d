@@ -1,13 +1,20 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { useThree } from '@react-three/fiber';
+import { useThree, type ThreeEvent } from '@react-three/fiber';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'meshoptimizer';
-import { STRUCTURE_BY_ID } from '../../data/atlasCatalog';
+import {
+  STENCIL_CORTEX_BIT,
+  STENCIL_COUNT_MASK,
+  nearestSurface,
+  raycastCutFace,
+  showsCorticalCut,
+} from '../../lib/cutFaces';
+import { triggerSelectionHaptic } from '../../lib/haptics';
 import { sliceOffsetToScene } from '../../lib/sliceUtils';
-import { isPinnedMode, needsGhostedSurroundings } from '../../lib/studyLogic';
 import { useAtlasStore } from '../../store/useAtlasStore';
 import type { ShadingMode, SliceAxis } from '../../types/anatomy';
+import { packGeometryCache } from './packGeometry';
 
 interface CapMeshData {
   geometry: THREE.BufferGeometry;
@@ -72,6 +79,7 @@ function createCapMaterials(colorHex: string, offsetUnits: number): CapMaterials
       depthWrite: false,
       side: THREE.BackSide,
       stencilWrite: true,
+      stencilWriteMask: STENCIL_COUNT_MASK,
       stencilRef: 0,
       stencilFunc: THREE.AlwaysStencilFunc,
       stencilFail: THREE.IncrementWrapStencilOp,
@@ -83,6 +91,7 @@ function createCapMaterials(colorHex: string, offsetUnits: number): CapMaterials
       depthWrite: false,
       side: THREE.FrontSide,
       stencilWrite: true,
+      stencilWriteMask: STENCIL_COUNT_MASK,
       stencilRef: 0,
       stencilFunc: THREE.AlwaysStencilFunc,
       stencilFail: THREE.DecrementWrapStencilOp,
@@ -99,17 +108,21 @@ function createCapMaterials(colorHex: string, offsetUnits: number): CapMaterials
       // Positive offsets nudge cortical ribbon behind closed deep/brainstem/tract caps (units <= 0)
       polygonOffsetUnits: offsetUnits,
       stencilWrite: true,
-      stencilRef: 0,
+      // Clears the count and leaves the cortex bit, so hidden nuclei can mark their place on top
+      stencilFuncMask: STENCIL_COUNT_MASK,
+      stencilRef: STENCIL_CORTEX_BIT,
       stencilFunc: THREE.NotEqualStencilFunc,
-      stencilFail: THREE.ZeroStencilOp,
-      stencilZFail: THREE.ZeroStencilOp,
-      stencilZPass: THREE.ZeroStencilOp,
+      stencilFail: THREE.KeepStencilOp,
+      stencilZFail: THREE.ReplaceStencilOp,
+      stencilZPass: THREE.ReplaceStencilOp,
     }),
   };
 }
 
 function ShellCutCap({
   data,
+  tissue,
+  side,
   colorHex,
   offsetUnits,
   renderOrderBase,
@@ -118,6 +131,8 @@ function ShellCutCap({
   sliceOffset,
 }: {
   data: CapMeshData;
+  tissue: 'grey' | 'white';
+  side: 'left' | 'right';
   colorHex: string;
   offsetUnits: number;
   renderOrderBase: number;
@@ -147,6 +162,43 @@ function ShellCutCap({
     };
   }, []);
 
+  const selectStructure = useAtlasStore((s) => s.selectStructure);
+  const setHoveredId = useAtlasStore((s) => s.setHoveredId);
+
+  const capRaycast = useCallback(
+    function (this: THREE.Mesh, raycaster: THREE.Raycaster, intersects: THREE.Intersection[]) {
+      raycastCutFace(this, data.geometry, tissue === 'white' ? 1 : 0, raycaster, intersects);
+    },
+    [data.geometry, tissue],
+  );
+
+  /** Grey matter belongs to its nearest gyrus. White matter has no single name, so it is null. */
+  const structureAt = (point: THREE.Vector3): string | null => {
+    if (tissue === 'white') return null;
+    const gyri = (packGeometryCache.get('cortex') ?? []).filter((e) => e.structure.hemisphere === side);
+    return nearestSurface(gyri, point)?.structure.id ?? null;
+  };
+
+  // Stopping the event here keeps taps on the cut from reaching anatomy behind it
+  const handleClick = (e: ThreeEvent<MouseEvent>) => {
+    e.stopPropagation();
+    const id = structureAt(e.point);
+    if (id) void triggerSelectionHaptic();
+    selectStructure(id);
+  };
+
+  const handlePointerMove = (e: ThreeEvent<PointerEvent>) => {
+    e.stopPropagation();
+    const id = structureAt(e.point);
+    if (useAtlasStore.getState().hoveredId !== id) setHoveredId(id);
+    document.body.style.cursor = id ? 'pointer' : 'auto';
+  };
+
+  const handlePointerOut = () => {
+    setHoveredId(null);
+    document.body.style.cursor = 'auto';
+  };
+
   const pose = computeCapPose(data.box, sliceAxis, sliceOffset);
   if (!pose) return null;
 
@@ -171,7 +223,11 @@ function ShellCutCap({
         rotation={pose.rotation}
         scale={pose.scale}
         renderOrder={renderOrderBase + 1}
-        raycast={noopRaycast}
+        raycast={capRaycast}
+        onClick={handleClick}
+        onPointerOver={handlePointerMove}
+        onPointerMove={handlePointerMove}
+        onPointerOut={handlePointerOut}
       />
     </group>
   );
@@ -195,37 +251,10 @@ export function CortexCutCaps({
   const [caps, setCaps] = useState<LoadedCaps>(() => capsCache ?? {});
   const { invalidate } = useThree();
 
-  const layers = useAtlasStore((s) => s.layers);
-  const systems = useAtlasStore((s) => s.systems);
-  const hemispheres = useAtlasStore((s) => s.hemispheres);
-  const isolatedId = useAtlasStore((s) => s.isolatedId);
-  const hiddenStructureIds = useAtlasStore((s) => s.hiddenStructureIds);
   const shadingMode = useAtlasStore((s) => s.shadingMode);
-  const studyOpen = useAtlasStore((s) => s.studyOpen);
-  const studyMode = useAtlasStore((s) => s.studyMode);
-  const studyTargetId = useAtlasStore((s) => s.studyTargetId);
-
-  const pinnedId = studyOpen && isPinnedMode(studyMode) ? studyTargetId : null;
-  const ghostAroundPin = pinnedId !== null && needsGhostedSurroundings(pinnedId);
-
-  const showCaps =
-    clipPlane !== null &&
-    sliceAxis !== 'none' &&
-    layers.cortical === 'solid' &&
-    systems.cortex_lobe &&
-    !isolatedId &&
-    !ghostAroundPin;
-
-  const hiddenCorticalSide = useMemo(() => {
-    const hidden = { left: false, right: false };
-    for (const id of hiddenStructureIds) {
-      const s = STRUCTURE_BY_ID[id];
-      if (s?.pack === 'cortex' && (s.hemisphere === 'left' || s.hemisphere === 'right')) {
-        hidden[s.hemisphere] = true;
-      }
-    }
-    return hidden;
-  }, [hiddenStructureIds]);
+  const showLeft = useAtlasStore((s) => showsCorticalCut(s, 'left'));
+  const showRight = useAtlasStore((s) => showsCorticalCut(s, 'right'));
+  const showCaps = clipPlane !== null && (showLeft || showRight);
 
   useEffect(() => {
     if (!showCaps) return;
@@ -288,12 +317,14 @@ export function CortexCutCaps({
 
   return (
     <group name="cortex_cut_caps">
-      {hemispheres.left && !hiddenCorticalSide.left && caps.pial_left && caps.white_left && (
+      {showLeft && caps.pial_left && caps.white_left && (
         <>
           <ShellCutCap
             data={caps.pial_left}
+            side="left"
             colorHex={palette.grey}
-            offsetUnits={12}
+            tissue="grey"
+            offsetUnits={24}
             renderOrderBase={2}
             clipPlane={clipPlane}
             sliceAxis={sliceAxis}
@@ -301,8 +332,10 @@ export function CortexCutCaps({
           />
           <ShellCutCap
             data={caps.white_left}
+            side="left"
             colorHex={palette.white}
-            offsetUnits={6}
+            tissue="white"
+            offsetUnits={16}
             renderOrderBase={4}
             clipPlane={clipPlane}
             sliceAxis={sliceAxis}
@@ -310,12 +343,14 @@ export function CortexCutCaps({
           />
         </>
       )}
-      {hemispheres.right && !hiddenCorticalSide.right && caps.pial_right && caps.white_right && (
+      {showRight && caps.pial_right && caps.white_right && (
         <>
           <ShellCutCap
             data={caps.pial_right}
+            side="right"
             colorHex={palette.grey}
-            offsetUnits={12}
+            tissue="grey"
+            offsetUnits={24}
             renderOrderBase={6}
             clipPlane={clipPlane}
             sliceAxis={sliceAxis}
@@ -323,8 +358,10 @@ export function CortexCutCaps({
           />
           <ShellCutCap
             data={caps.white_right}
+            side="right"
             colorHex={palette.white}
-            offsetUnits={6}
+            tissue="white"
+            offsetUnits={16}
             renderOrderBase={8}
             clipPlane={clipPlane}
             sliceAxis={sliceAxis}

@@ -15,11 +15,18 @@ import {
 } from '../../../assets-pipeline/mesh-checks';
 import { ATLAS_STRUCTURES } from '../../data/atlasCatalog';
 import modelVersion from '../../data/generatedModelVersion.json';
-import { ORIENTATION_PRESETS } from '../../store/useAtlasStore';
+import { ORIENTATION_PRESETS, useAtlasStore } from '../../store/useAtlasStore';
 import { migrateMirroredView } from '../bookmarksDb';
 import { raycastVisiblePart } from '../clippedRaycast';
 import { CURATED_VIEWS } from '../../data/curatedViews';
-import { CAP_ORDER, findStructuresNearSlice, getCapPose } from '../sliceUtils';
+import {
+  isInsideClosedSurface,
+  leavesGapInWhiteMatter,
+  nearestSurface,
+  raycastCutFace,
+  showsCorticalCut,
+} from '../cutFaces';
+import { CAP_ORDER, findStructuresNearSlice, getCapPose, isCutByPlane } from '../sliceUtils';
 import { needsGhostedSurroundings } from '../studyLogic';
 
 const MODEL_DIR = path.resolve(process.cwd(), 'public/models');
@@ -275,5 +282,105 @@ describe('Tapping a sliced model', () => {
     const sliced: THREE.Intersection[] = [];
     raycastVisiblePart(box, keepBelowZero, ray, sliced); // the top face at y = 0.5 is cut away
     expect(sliced).toEqual([]);
+  });
+});
+
+describe('Picking and gaps on cut faces', () => {
+  const surface = (name: string) =>
+    new THREE.BufferGeometry().setAttribute(
+      'position',
+      new THREE.Float32BufferAttribute(mesh(name).tris, 3),
+    );
+
+  /** What a tap straight down the slice axis hits first among the cut faces, like the 3D view. */
+  function tapCoronalCut(offset: number, x: number, y: number): string | null {
+    const ray = new THREE.Raycaster(new THREE.Vector3(x, y, 3), new THREE.Vector3(0, 0, -1));
+    const hits: (THREE.Intersection & { name: string })[] = [];
+    for (const s of ATLAS_STRUCTURES) {
+      // As in the default view: overlays and thalamic nuclei are switched off
+      if (!leavesGapInWhiteMatter(s)) continue;
+      if (!isCutByPlane(s.meshNode, 'coronal', offset)) continue;
+      const pose = getCapPose(s.meshNode, 'coronal', offset)!;
+      const quad = new THREE.Mesh(
+        new THREE.PlaneGeometry(1, 1),
+        new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }),
+      );
+      quad.position.set(...pose.position);
+      quad.scale.set(...pose.scale);
+      quad.updateMatrixWorld();
+      const found: THREE.Intersection[] = [];
+      raycastCutFace(quad, surface(s.meshNode), CAP_ORDER[s.meshNode] + 2, ray, found);
+      hits.push(...found.map((h) => ({ ...h, name: s.meshNode })));
+    }
+    return hits.sort((a, b) => a.distance - b.distance)[0]?.name ?? null;
+  }
+
+  it('selects the structure whose cut face is tapped, not the anatomy behind it', () => {
+    const offset = 0.05; // Y = -13 mm
+    for (const name of ['L_deep_thalamus', 'R_deep_thalamus', 'L_deep_putamen', 'R_deep_hippocampus']) {
+      // The middle of this structure's own cross-section
+      const shape = surface(name);
+      const pose = getCapPose(name, 'coronal', offset)!;
+      const inside: [number, number][] = [];
+      for (let i = 1; i < 20; i++) {
+        for (let j = 1; j < 20; j++) {
+          const x = pose.position[0] + (i / 20 - 0.5) * pose.scale[0];
+          const y = pose.position[1] + (j / 20 - 0.5) * pose.scale[1];
+          if (isInsideClosedSurface(shape, new THREE.Vector3(x, y, offset))) inside.push([x, y]);
+        }
+      }
+      const mean = (k: 0 | 1) => inside.reduce((sum, q) => sum + q[k], 0) / inside.length;
+      expect(tapCoronalCut(offset, mean(0), mean(1)), name).toBe(name);
+    }
+    expect(tapCoronalCut(offset, 0.4, 0.45)).toBeNull(); // open white matter
+  });
+
+  it('tells inside from outside on a closed surface', () => {
+    const thalamus = surface('L_deep_thalamus');
+    const c = new THREE.Vector3(...mesh('L_deep_thalamus').center);
+    expect(isInsideClosedSurface(thalamus, c)).toBe(true);
+    expect(isInsideClosedSurface(thalamus, c.clone().add(new THREE.Vector3(0, 0.3, 0)))).toBe(false);
+  });
+
+  it('assigns tapped grey matter to the gyrus it belongs to', () => {
+    const gyri = ATLAS_STRUCTURES.filter((s) => s.pack === 'cortex' && s.hemisphere === 'left').map(
+      (s) => ({ name: s.meshNode, geometry: surface(s.meshNode) }),
+    );
+    const [x, y, z] = mesh('L_ctx_frontalpole').center;
+    expect(nearestSurface(gyri, new THREE.Vector3(x, y, z))!.name).toBe('L_ctx_frontalpole');
+    expect(nearestSurface([], new THREE.Vector3())).toBeNull();
+  });
+
+  it('keeps the cortical cut face unless a hidden gyrus is on the slice', () => {
+    const state = {
+      ...useAtlasStore.getState(),
+      sliceAxis: 'coronal' as const,
+      sliceOffset: 0.05,
+      isolatedId: null,
+      studyOpen: false,
+    };
+    const gyrus = (cut: boolean) =>
+      ATLAS_STRUCTURES.find(
+        (s) =>
+          s.pack === 'cortex' &&
+          s.hemisphere === 'right' &&
+          isCutByPlane(s.meshNode, 'coronal', 0.05) === cut,
+      )!.id;
+    expect(showsCorticalCut(state, 'right')).toBe(true);
+    expect(showsCorticalCut({ ...state, hiddenStructureIds: [gyrus(false)] }, 'right')).toBe(true);
+    expect(showsCorticalCut({ ...state, hiddenStructureIds: [gyrus(true)] }, 'right')).toBe(false);
+    expect(showsCorticalCut({ ...state, hiddenStructureIds: [gyrus(true)] }, 'left')).toBe(true);
+  });
+
+  it('leaves a gap for hidden nuclei and ventricles but not for tracts', () => {
+    const gap = (node: string) =>
+      leavesGapInWhiteMatter(ATLAS_STRUCTURES.find((s) => s.meshNode === node)!);
+    expect(gap('L_deep_thalamus')).toBe(true);
+    expect(gap('L_deep_putamen')).toBe(true);
+    expect(gap('L_thal_pulvinar')).toBe(false);
+    for (const s of ATLAS_STRUCTURES) {
+      if (s.pack === 'white_matter' || s.pack === 'vasculature') expect(gap(s.meshNode)).toBe(false);
+      if (s.system === 'ventricles') expect(gap(s.meshNode), s.meshNode).toBe(true);
+    }
   });
 });
