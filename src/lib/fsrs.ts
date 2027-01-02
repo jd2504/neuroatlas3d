@@ -1,4 +1,14 @@
 import { openDB, type IDBPDatabase } from 'idb';
+import {
+  type Card,
+  FSRSVersion,
+  type Grade,
+  Rating,
+  State,
+  createEmptyCard,
+  fsrs,
+  generatorParameters,
+} from 'ts-fsrs';
 import type { FsrsCardState, FsrsRating } from '../types/anatomy';
 import { getCorrectStreak } from './studyLogic';
 
@@ -7,6 +17,30 @@ const DB_VERSION = 1;
 const STORE_CARDS = 'fsrs_cards';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+const MAX_STABILITY_DAYS = 3650;
+
+/**
+ * Published FSRS-6.0 scheduler configured for deterministic day-level intervals:
+ * - enable_fuzz: false keeps interval preview labels and scheduled dueAt identical.
+ * - enable_short_term: false keeps Again (1d) < Hard (2d) < Good (3d) < Easy (8d) and ensures
+ *   spaced mastery (MASTERY_STREAK = 2) reflects multi-day recall rather than same-session taps.
+ */
+const scheduler = fsrs(
+  generatorParameters({
+    enable_fuzz: false,
+    enable_short_term: false,
+    maximum_interval: MAX_STABILITY_DAYS,
+  }),
+);
+
+export const FSRS_ALGORITHM_VERSION = FSRSVersion;
+
+const RATING_MAP: Record<FsrsRating, Grade> = {
+  1: Rating.Again,
+  2: Rating.Hard,
+  3: Rating.Good,
+  4: Rating.Easy,
+};
 
 export function createInitialCard(structureId: string, now = Date.now()): FsrsCardState {
   return {
@@ -21,84 +55,52 @@ export function createInitialCard(structureId: string, now = Date.now()): FsrsCa
   };
 }
 
+function toTsFsrsCard(card: FsrsCardState, now: number): Card {
+  if (card.reps === 0 || card.lastReviewedAt === null) {
+    return createEmptyCard(new Date(now));
+  }
+  const elapsedDays = Math.max(0, (now - card.lastReviewedAt) / DAY_MS);
+  const scheduledDays = Math.max(1, Math.round((card.dueAt - card.lastReviewedAt) / DAY_MS));
+  return {
+    due: new Date(card.dueAt),
+    stability: Math.max(0.1, Math.min(MAX_STABILITY_DAYS, card.stability)),
+    difficulty: Math.max(1, Math.min(10, card.difficulty)),
+    elapsed_days: elapsedDays,
+    scheduled_days: scheduledDays,
+    learning_steps: 0,
+    reps: card.reps,
+    lapses: card.lapses,
+    state: State.Review,
+    last_review: new Date(card.lastReviewedAt),
+  };
+}
+
 /**
- * Compact FSRS-inspired spaced-repetition scheduler.
- * Produces deterministic next intervals (days) for Again(1), Hard(2), Good(3), Easy(4).
+ * Schedules a card using the published ts-fsrs (FSRS-6.0) algorithm while preserving the
+ * existing FsrsCardState IndexedDB and NeuroAtlasBackupV1 schema.
  */
 export function scheduleFsrsCard(
   card: FsrsCardState,
   rating: FsrsRating,
   now = Date.now(),
 ): FsrsCardState {
-  const elapsedDays =
-    card.lastReviewedAt !== null
-      ? Math.max(0, (now - card.lastReviewedAt) / DAY_MS)
-      : 0;
-
-  let nextDifficulty = card.difficulty;
-  let nextStability = card.stability;
-  let nextReps = card.reps + 1;
-  let nextLapses = card.lapses;
-
-  if (card.reps === 0) {
-    // Initial stability & difficulty on first review
-    const initStability: Record<FsrsRating, number> = {
-      1: 0.25,
-      2: 1.0,
-      3: 2.5,
-      4: 5.5,
-    };
-    const initDifficulty: Record<FsrsRating, number> = {
-      1: 7.2,
-      2: 6.0,
-      3: 5.0,
-      4: 3.6,
-    };
-    nextStability = initStability[rating];
-    nextDifficulty = initDifficulty[rating];
-    if (rating === 1) nextLapses += 1;
-  } else {
-    // Retrievability R(t, S) = (1 + t / (9 * S))^-1
-    const retrievability = Math.pow(1 + elapsedDays / (9 * Math.max(0.1, card.stability)), -1);
-
-    // Update difficulty with mean reversion toward 5.0
-    const deltaD = -(rating - 3) * 0.65;
-    nextDifficulty = Math.min(
-      10,
-      Math.max(1, card.difficulty + deltaD + (5.0 - card.difficulty) * 0.08),
-    );
-
-    if (rating === 1) {
-      // Lapse: shrink stability significantly
-      nextLapses += 1;
-      nextStability = Math.max(0.25, card.stability * 0.35);
-    } else {
-      const hardFactor = rating === 2 ? 0.8 : 1.0;
-      const easyBonus = rating === 4 ? 1.35 : 1.0;
-      const gain =
-        Math.exp(0.18 * (11 - nextDifficulty)) *
-        Math.pow(Math.max(0.2, card.stability), -0.15) *
-        (Math.exp(0.6 * (1 - retrievability)) - 1 + 1.15) *
-        hardFactor *
-        easyBonus;
-      nextStability = Math.min(3650, Math.max(card.stability + 0.5, card.stability * (1 + gain * 0.45)));
-    }
-  }
+  const { card: next } = scheduler.next(toTsFsrsCard(card, now), new Date(now), RATING_MAP[rating]);
 
   // Repeating a card before it is due is practice, not evidence of recall, so it adds no streak.
   const priorStreak = getCorrectStreak(card);
   const wasDue = card.reps === 0 || now >= card.dueAt;
   const correctStreak = rating === 1 ? 0 : rating >= 3 && wasDue ? priorStreak + 1 : priorStreak;
 
-  const intervalDays = rating === 1 ? 0.01 : Math.max(1, Math.round(nextStability));
+  // Record every Again miss as a lapse (including first-seen misses) to match study UI/test semantics.
+  const lapses = rating === 1 ? Math.max(card.lapses + 1, next.lapses) : next.lapses;
 
   return {
     structureId: card.structureId,
-    stability: Number(nextStability.toFixed(2)),
-    difficulty: Number(nextDifficulty.toFixed(2)),
-    reps: nextReps,
-    lapses: nextLapses,
-    dueAt: now + intervalDays * DAY_MS,
+    stability: Number(Math.max(0.1, Math.min(MAX_STABILITY_DAYS, next.stability)).toFixed(2)),
+    difficulty: Number(Math.max(1, Math.min(10, next.difficulty)).toFixed(2)),
+    reps: next.reps,
+    lapses,
+    dueAt: next.due.getTime(),
     lastReviewedAt: now,
     correctStreak,
   };

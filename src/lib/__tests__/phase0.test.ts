@@ -94,6 +94,28 @@ describe('FSRS Spaced Repetition Scheduler', () => {
     expect(c3.stability).toBeLessThan(c2.stability);
     expect(c3.lapses).toBe(1);
   });
+
+  it('schedules legacy saved cards without correctStreak cleanly via ts-fsrs within backup bounds', () => {
+    const day = 24 * 60 * 60 * 1000;
+    const t0 = 1_700_000_000_000;
+    const legacy = {
+      structureId: 'L_deep_thalamus',
+      stability: 3.5,
+      difficulty: 5.2,
+      reps: 1,
+      lapses: 0,
+      dueAt: t0 + 3 * day,
+      lastReviewedAt: t0,
+    };
+    const next = scheduleFsrsCard(legacy, 3, legacy.dueAt);
+    expect(next.reps).toBe(2);
+    expect(next.correctStreak).toBe(2);
+    expect(next.stability).toBeGreaterThan(legacy.stability);
+    expect(next.stability).toBeLessThanOrEqual(3650);
+    expect(next.difficulty).toBeGreaterThanOrEqual(1);
+    expect(next.difficulty).toBeLessThanOrEqual(10);
+    expect(next.dueAt).toBeGreaterThan(legacy.dueAt);
+  });
 });
 
 describe('Anatomical Fuzzy Answer Matching & Smart Distractors', () => {

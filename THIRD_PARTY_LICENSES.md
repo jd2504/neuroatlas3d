@@ -102,18 +102,20 @@ All direct and transitive production runtime dependencies (`dependencies` in `pa
 | `meshoptimizer` | MIT | WebAssembly Meshopt geometry decompression |
 | `zustand` | MIT | Client state management |
 | `idb` | ISC | IndexedDB persistence (FSRS cards, saved views, notes) |
+| `ts-fsrs` | MIT | Published FSRS-6.0 spaced-repetition scheduler (`src/lib/fsrs.ts`) |
 | `lucide-react` | ISC | UI icons |
 | `@capacitor/core`, `@capacitor/ios`, `@capacitor/android`, `@capacitor/haptics` | MIT | Cross-platform native mobile shells & haptics |
 | `webgl-constants` (transitive via `@react-three/drei`) | MIT | WebGL constant definitions (verified from `node_modules/webgl-constants/LICENSE`, `Copyright (c) 2019 Tim van Scherpenzeel`; lockfile omits `license` field) |
 
-Additional non-MIT/ISC transitive runtime dependencies present in `package-lock.json` (74 total non-dev packages; all verified commercially permissive in CI):
+Additional non-MIT/ISC transitive runtime dependencies present in `package-lock.json` (77 total non-dev packages; all verified commercially permissive in CI):
 - **Apache-2.0**: `@dimforge/rapier3d-compat`, `@mediapipe/tasks-vision`, `draco3d`, `hls.js`, `promise-worker-transferable`
 - **BSD-3-Clause**: `ieee754`
 - **0BSD**: `tslib`
+- **OFL-1.1**: `@fontsource/ibm-plex-sans`, `@fontsource/jetbrains-mono`
 
 ## 3. Fonts
 
-- **IBM Plex Sans** & **JetBrains Mono** (loaded via Google Fonts in `index.html`) — **SIL Open Font License 1.1 (OFL-1.1)** (commercially permissive).
+- **IBM Plex Sans** (`@fontsource/ibm-plex-sans`, weights 400/500/600/700, `latin` + `latin-ext`) & **JetBrains Mono** (`@fontsource/jetbrains-mono`, weights 400/500, `latin` + `latin-ext`), self-hosted as local WOFF2 assets and precached offline by `dist/sw.js` — **SIL Open Font License 1.1 (OFL-1.1)** (commercially permissive).
 
 ## 4. Build-Time Asset Pipeline Tools (Not Shipped in Client Bundle)
 
