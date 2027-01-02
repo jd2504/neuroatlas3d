@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { useThree, type ThreeEvent } from '@react-three/fiber';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -10,6 +10,7 @@ import {
   raycastCutFace,
   showsCorticalCut,
 } from '../../lib/cutFaces';
+import { crossSection, isInsideOutline, outlineFan } from '../../lib/crossSection';
 import { triggerSelectionHaptic } from '../../lib/haptics';
 import { sliceOffsetToScene } from '../../lib/sliceUtils';
 import { useAtlasStore } from '../../store/useAtlasStore';
@@ -67,36 +68,24 @@ function computeCapPose(box: THREE.Box3, axis: SliceAxis, offset: number) {
 }
 
 interface CapMaterials {
-  stencilBack: THREE.MeshBasicMaterial;
-  stencilFront: THREE.MeshBasicMaterial;
+  outline: THREE.MeshBasicMaterial;
   cap: THREE.MeshStandardMaterial;
 }
 
 function createCapMaterials(colorHex: string, offsetUnits: number): CapMaterials {
   return {
-    stencilBack: new THREE.MeshBasicMaterial({
+    // Flips the count bits once per fan triangle, which leaves them set inside the outline only
+    outline: new THREE.MeshBasicMaterial({
       colorWrite: false,
       depthWrite: false,
-      side: THREE.BackSide,
+      depthTest: false,
+      side: THREE.DoubleSide,
       stencilWrite: true,
       stencilWriteMask: STENCIL_COUNT_MASK,
-      stencilRef: 0,
       stencilFunc: THREE.AlwaysStencilFunc,
-      stencilFail: THREE.IncrementWrapStencilOp,
-      stencilZFail: THREE.IncrementWrapStencilOp,
-      stencilZPass: THREE.IncrementWrapStencilOp,
-    }),
-    stencilFront: new THREE.MeshBasicMaterial({
-      colorWrite: false,
-      depthWrite: false,
-      side: THREE.FrontSide,
-      stencilWrite: true,
-      stencilWriteMask: STENCIL_COUNT_MASK,
-      stencilRef: 0,
-      stencilFunc: THREE.AlwaysStencilFunc,
-      stencilFail: THREE.DecrementWrapStencilOp,
-      stencilZFail: THREE.DecrementWrapStencilOp,
-      stencilZPass: THREE.DecrementWrapStencilOp,
+      stencilFail: THREE.InvertStencilOp,
+      stencilZFail: THREE.InvertStencilOp,
+      stencilZPass: THREE.InvertStencilOp,
     }),
     cap: new THREE.MeshStandardMaterial({
       color: new THREE.Color(colorHex),
@@ -126,7 +115,6 @@ function ShellCutCap({
   colorHex,
   offsetUnits,
   renderOrderBase,
-  clipPlane,
   sliceAxis,
   sliceOffset,
 }: {
@@ -136,7 +124,6 @@ function ShellCutCap({
   colorHex: string;
   offsetUnits: number;
   renderOrderBase: number;
-  clipPlane: THREE.Plane;
   sliceAxis: SliceAxis;
   sliceOffset: number;
 }) {
@@ -147,17 +134,24 @@ function ShellCutCap({
   useEffect(() => {
     const bundle = matsRef.current;
     bundle.cap.color.set(colorHex);
-    const planes = [clipPlane];
-    bundle.stencilBack.clippingPlanes = planes;
-    bundle.stencilFront.clippingPlanes = planes;
     invalidate();
-  }, [colorHex, clipPlane, invalidate]);
+  }, [colorHex, invalidate]);
+
+  const outline = useMemo(
+    () => crossSection(data.geometry, sliceAxis, sliceOffset),
+    [data.geometry, sliceAxis, sliceOffset],
+  );
+  const [fan] = useState(() => new THREE.BufferGeometry());
+  useEffect(() => {
+    outlineFan(fan, outline, sliceAxis, sliceOffset);
+    invalidate();
+  }, [fan, outline, sliceAxis, sliceOffset, invalidate]);
+  useEffect(() => () => fan.dispose(), [fan]);
 
   useEffect(() => {
     const bundle = matsRef.current;
     return () => {
-      bundle.stencilBack.dispose();
-      bundle.stencilFront.dispose();
+      bundle.outline.dispose();
       bundle.cap.dispose();
     };
   }, []);
@@ -167,9 +161,10 @@ function ShellCutCap({
 
   const capRaycast = useCallback(
     function (this: THREE.Mesh, raycaster: THREE.Raycaster, intersects: THREE.Intersection[]) {
-      raycastCutFace(this, data.geometry, tissue === 'white' ? 1 : 0, raycaster, intersects);
+      const inside = (p: THREE.Vector3) => isInsideOutline(outline, sliceAxis, p);
+      raycastCutFace(this, inside, tissue === 'white' ? 1 : 0, raycaster, intersects);
     },
-    [data.geometry, tissue],
+    [outline, sliceAxis, tissue],
   );
 
   /** Grey matter belongs to its nearest gyrus. White matter has no single name, so it is null. */
@@ -205,16 +200,11 @@ function ShellCutCap({
   return (
     <group>
       <mesh
-        geometry={data.geometry}
-        material={mats.stencilBack}
+        geometry={fan}
+        material={mats.outline}
         renderOrder={renderOrderBase}
         raycast={noopRaycast}
-      />
-      <mesh
-        geometry={data.geometry}
-        material={mats.stencilFront}
-        renderOrder={renderOrderBase}
-        raycast={noopRaycast}
+        frustumCulled={false}
       />
       <mesh
         geometry={CAP_GEOMETRY}
@@ -326,7 +316,6 @@ export function CortexCutCaps({
             tissue="grey"
             offsetUnits={24}
             renderOrderBase={2}
-            clipPlane={clipPlane}
             sliceAxis={sliceAxis}
             sliceOffset={sliceOffset}
           />
@@ -337,7 +326,6 @@ export function CortexCutCaps({
             tissue="white"
             offsetUnits={16}
             renderOrderBase={4}
-            clipPlane={clipPlane}
             sliceAxis={sliceAxis}
             sliceOffset={sliceOffset}
           />
@@ -352,7 +340,6 @@ export function CortexCutCaps({
             tissue="grey"
             offsetUnits={24}
             renderOrderBase={6}
-            clipPlane={clipPlane}
             sliceAxis={sliceAxis}
             sliceOffset={sliceOffset}
           />
@@ -363,7 +350,6 @@ export function CortexCutCaps({
             tissue="white"
             offsetUnits={16}
             renderOrderBase={8}
-            clipPlane={clipPlane}
             sliceAxis={sliceAxis}
             sliceOffset={sliceOffset}
           />

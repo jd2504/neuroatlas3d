@@ -23,6 +23,14 @@ import {
   loadDerivedMeshes,
   loadDistanceFields,
 } from './derived';
+import {
+  type ShellName,
+  loadFineCortex,
+  regionFields,
+  splitIntoRegions,
+  thin,
+  upsample,
+} from './fine-cortex';
 import { findOccludedTargets, loadPackMeshes } from './mesh-checks';
 import type {
   AtlasManifest,
@@ -233,6 +241,14 @@ function createMniTube(
   return geo;
 }
 
+/** Sulcal depth as baked crevice shading: 0.54 deep in a sulcus, 1.0 on a gyral crown. */
+function sulcalShade(sulc: Float32Array): Float32Array {
+  const mean = sulc.reduce((a, b) => a + b, 0) / sulc.length;
+  const std = Math.sqrt(sulc.reduce((a, b) => a + (b - mean) ** 2, 0) / sulc.length) || 1;
+  // Positive FreeSurfer sulc = inward sulcal valley
+  return sulc.map((v) => Math.min(1.0, Math.max(0.54, 0.86 - ((v - mean) / std) * 0.17)));
+}
+
 /**
  * Extracts labeled sub-meshes from a real GIFTI surface while computing continuous
  * normals across the full template surface first (so gyral boundaries stay seamless).
@@ -269,26 +285,7 @@ function extractGiftiParcels(opts: {
   fullGeo.computeVertexNormals();
   const fullNorm = fullGeo.attributes.normal.array as Float32Array;
 
-  // Normalize sulcal depth into realistic crevice ambient occlusion (0.54 deep sulcus -> 1.0 gyral crown)
-  const vertexAO = new Float32Array(vCount);
-  if (opts.sulc && opts.sulc.length === vCount) {
-    let mean = 0;
-    for (let i = 0; i < vCount; i++) mean += opts.sulc[i];
-    mean /= vCount;
-    let variance = 0;
-    for (let i = 0; i < vCount; i++) {
-      const d = opts.sulc[i] - mean;
-      variance += d * d;
-    }
-    const std = Math.sqrt(variance / vCount) || 1;
-    for (let i = 0; i < vCount; i++) {
-      const z = (opts.sulc[i] - mean) / std;
-      // Positive FreeSurfer sulc = inward sulcal valley -> darken crevice smoothly
-      vertexAO[i] = Math.min(1.0, Math.max(0.54, 0.86 - z * 0.17));
-    }
-  } else {
-    vertexAO.fill(0.95);
-  }
+  const vertexAO = opts.sulc ? sulcalShade(opts.sulc) : new Float32Array(vCount).fill(0.95);
 
   // Group triangles by majority vertex label
   const buckets = new Map<string, number[]>();
@@ -344,44 +341,55 @@ function extractGiftiParcels(opts: {
 }
 
 // ============================================================================
-// PACK 1: REAL FSAVERAGE5 CORTEX (68 DESIKAN-KILLIANY GYRI WITH SULCAL AO)
+// PACK 1: CORTEX (68 DESIKAN-KILLIANY GYRI ON THE 41K FSAVERAGE SURFACE, WITH SULCAL AO)
 // ============================================================================
 
+const fineCortex = loadFineCortex();
+/** Smoothing passes on region borders: enough to remove the sawtooth without moving any label. */
+const BORDER_SMOOTHING = 4;
+/** Largest shape error allowed when dropping triangles from cortical surfaces. */
+const CORTEX_ERROR_MM = 0.1;
+
 function buildCortexPack(): Record<string, THREE.BufferGeometry> {
-  const pialL = loadGiftiSurface(path.join(SOURCES_DIR, 'pial_left.gii.gz'));
-  const pialR = loadGiftiSurface(path.join(SOURCES_DIR, 'pial_right.gii.gz'));
-  const sulcL = loadGiftiShape(path.join(SOURCES_DIR, 'sulc_left.gii.gz'));
-  const sulcR = loadGiftiShape(path.join(SOURCES_DIR, 'sulc_right.gii.gz'));
   const aparc = fs
     .readFileSync(path.join(SOURCES_DIR, 'aparc_fsa5.csv'), 'utf8')
     .trim()
     .split(/\s+/)
     .map(Number);
+  const { faces, parents, coarseVertices, shells } = fineCortex;
+  const meshes: Record<string, THREE.BufferGeometry> = {};
 
-  const leftMeshes = extractGiftiParcels({
-    positionsMni305: pialL.positions,
-    indices: pialL.indices,
-    labels: aparc.slice(0, 10242),
-    sulc: sulcL,
-    labelToMeshNode: (id) => {
-      if (id <= 0 || id === 4 || id > 35) return null;
-      return `L_ctx_${DESIKAN_KILLIANY_35[id - 1]}`;
-    },
-  });
+  for (const [side, offset] of [['left', 0], ['right', 35]] as const) {
+    const start = side === 'left' ? 0 : coarseVertices;
+    // 1-35 per side; the medial wall and the callosum cutout are not gyri
+    const labels = aparc.slice(start, start + coarseVertices).map((id) => {
+      const local = id - offset;
+      return local <= 0 || local === 4 || local > 35 ? 0 : local;
+    });
+    const sulc = upsample(loadGiftiShape(path.join(SOURCES_DIR, `sulc_${side}.gii.gz`)), parents);
 
-  const rightMeshes = extractGiftiParcels({
-    positionsMni305: pialR.positions,
-    indices: pialR.indices,
-    labels: aparc.slice(10242, 20484),
-    sulc: sulcR,
-    labelToMeshNode: (id) => {
-      const localId = id - 35;
-      if (localId <= 0 || localId === 4 || localId > 35) return null;
-      return `R_ctx_${DESIKAN_KILLIANY_35[localId - 1]}`;
-    },
-  });
+    // Normals come from the whole hemisphere, so shading runs unbroken across region borders
+    const whole = new THREE.BufferGeometry();
+    whole.setAttribute('position', new THREE.BufferAttribute(shells[`pial_${side}`], 3));
+    whole.setIndex(new THREE.BufferAttribute(faces, 1));
+    whole.computeVertexNormals();
 
-  return { ...leftMeshes, ...rightMeshes };
+    const regions = splitIntoRegions(
+      {
+        position: shells[`pial_${side}`],
+        normal: whole.attributes.normal.array as Float32Array,
+        shade: sulcalShade(sulc),
+      },
+      faces,
+      regionFields(labels, parents, faces, BORDER_SMOOTHING),
+    );
+    for (const [label, geometry] of regions) {
+      if (label === 0) continue;
+      const node = `${side === 'left' ? 'L' : 'R'}_ctx_${DESIKAN_KILLIANY_35[label - 1]}`;
+      meshes[node] = thin(geometry, CORTEX_ERROR_MM);
+    }
+  }
+  return meshes;
 }
 
 // ============================================================================
@@ -764,8 +772,8 @@ async function exportPackGlb(
 }
 
 /**
- * Exports closed fsaverage5 pial and white hemisphere shells (MNI305 -> MNI152 scene space)
- * used solely as stencil caps to render cortical grey/white matter contrast when sliced.
+ * Exports the closed pial and white shells of each hemisphere. The app cuts them with the slice
+ * plane to draw cortical grey and white matter.
  */
 async function exportCortexCapsGlb(): Promise<number> {
   const doc = new Document();
@@ -773,22 +781,12 @@ async function exportCortexCapsGlb(): Promise<number> {
   const scene = doc.createScene('cortex_caps');
   const material = doc.createMaterial('cortex_caps_mat').setBaseColorFactor([1, 1, 1, 1]);
 
-  for (const name of ['pial_left', 'pial_right', 'white_left', 'white_right']) {
-    const surface = loadGiftiSurface(path.join(SOURCES_DIR, `${name}.gii.gz`));
-    const vCount = surface.positions.length / 3;
-    const pos = new Float32Array(vCount * 3);
-    for (let i = 0; i < vCount; i++) {
-      const [sx, sy, sz] = mniMmToScene(
-        ...mni305ToMni152(
-          surface.positions[i * 3],
-          surface.positions[i * 3 + 1],
-          surface.positions[i * 3 + 2],
-        ),
-      );
-      pos[i * 3] = sx;
-      pos[i * 3 + 1] = sy;
-      pos[i * 3 + 2] = sz;
-    }
+  for (const name of ['pial_left', 'pial_right', 'white_left', 'white_right'] as ShellName[]) {
+    const closed = new THREE.BufferGeometry();
+    closed.setAttribute('position', new THREE.BufferAttribute(fineCortex.shells[name], 3));
+    closed.setIndex(new THREE.BufferAttribute(fineCortex.faces, 1));
+    const shell = thin(closed, CORTEX_ERROR_MM);
+    const pos = new Float32Array(shell.attributes.position.array);
 
     const prim = doc
       .createPrimitive()
@@ -800,7 +798,7 @@ async function exportCortexCapsGlb(): Promise<number> {
         doc
           .createAccessor(`${name}_idx`)
           .setType('SCALAR')
-          .setArray(new Uint16Array(surface.indices))
+          .setArray(new Uint16Array(shell.index!.array))
           .setBuffer(buffer),
       )
       .setMaterial(material);
@@ -858,7 +856,7 @@ async function main() {
     schemaVersion: '2.0.0',
     coordinateSpace: 'MNI152_RAS_NORMALIZED',
     coordinateSpaceNote:
-      'All structures share MNI152 (2009 nonlinear asymmetric) millimetres. fsaverage5 cortex and ENIGMA subcortical surfaces are moved from MNI305 with the FreeSurfer affine; THOMAS, ATAG and CerebrA labels are native to MNI152; schematic vessels, nerves and tracts are placed by hand and fitted to the template. Mapped via mniMmToScene (+X patient Left, +Y Superior, +Z Anterior; 1 unit = 100 mm).',
+      'All structures share MNI152 (2009 nonlinear asymmetric) millimetres. fsaverage cortex and ENIGMA subcortical surfaces are moved from MNI305 with the FreeSurfer affine; THOMAS, ATAG and CerebrA labels are native to MNI152; schematic vessels, nerves and tracts are placed by hand and fitted to the template. Mapped via mniMmToScene (+X patient Left, +Y Superior, +Z Anterior; 1 unit = 100 mm).',
     generatedAt: new Date().toISOString(),
     packs,
   };
@@ -878,7 +876,7 @@ async function main() {
     for (const node of p.meshNodes) {
       if (provenance[node]) continue;
       if (p.id === 'cortex') {
-        provenance[node] = { kind: 'atlas', note: 'fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)' };
+        provenance[node] = { kind: 'atlas', note: 'fsaverage cortical surface, Desikan-Killiany parcel (Desikan et al. 2006)' };
       } else if (p.id === 'deep_nuclei' && !node.startsWith('M_')) {
         provenance[node] = { kind: 'atlas', note: 'ENIGMA Toolbox subcortical surface (Larivi\u00e8re et al. 2021)' };
       } else {

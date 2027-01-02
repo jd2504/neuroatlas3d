@@ -46,7 +46,7 @@ SUCH DAMAGE.
 ### MICA-MNI ENIGMA Toolbox Parcellations & Subcortical Surfaces
 - **Source**: https://github.com/MICA-MNI/ENIGMA (`enigmatoolbox/datasets/parcellations` and `enigmatoolbox/datasets/surfaces`)
 - **License**: BSD-3-Clause (https://github.com/MICA-MNI/ENIGMA/blob/master/LICENSE)
-- **Files used**: `aparc_fsa5.csv`, `aparc_aseg_fsa5_with_sctx.csv` (`enigmatoolbox/datasets/parcellations`), `sctx_lh.gii`, `sctx_rh.gii` (`enigmatoolbox/datasets/surfaces`)
+- **Files used**: `aparc_fsa5.csv`, `aparc_aseg_fsa5_with_sctx.csv` (`enigmatoolbox/datasets/parcellations`), `sctx_lh.gii`, `sctx_rh.gii`, `fsa_lh.gii`, `fsa_rh.gii`, `fsa_sphere_lh.gii`, `fsa_sphere_rh.gii` (`enigmatoolbox/datasets/surfaces`). The four `fsa` files (fsaverage white surface and sphere) are not redistributed; `assets-pipeline/derive_fine_cortex.py` uses them to build `sources/derived/cortex_41k.json.gz`
 - **Citations**:
   - Larivière, S., Paquola, C., Park, By., Royer, J., Wang, Y., Benkarim, O., Vos de Wael, R., Valk, S., Thomopoulos, S.I., Kirschner, M., Lewis, L.B., Evans, A.C., Sisodiya, S.M., McDonald, C.R., Thompson, P.T., & Bernhardt, B.C. (2021). *The ENIGMA Toolbox: multiscale neural contextualization of multisite neuroimaging datasets.* Nature Methods, 18, 698–700. https://doi.org/10.1038/s41592-021-01186-4
   - Desikan, R.S., Ségonne, F., Fischl, B., et al. (2006). *An automated labeling system for subdividing the human cerebral cortex on MRI scans into gyral based regions of interest.* NeuroImage, 31(3), 968–980. https://doi.org/10.1016/j.neuroimage.2006.01.021
@@ -88,7 +88,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 Both BSD-3-Clause licenses permit commercial redistribution and derivative 3D mesh optimization without copyleft or ShareAlike obligations, subject to retaining the copyright notices and license disclaimers above.
 
 ### Upstream FreeSurfer Provenance Note
-Both `nilearn`'s `fsaverage5` surface/sulcal files (`Fischl et al., 1999`) and `MICA-MNI/ENIGMA`'s Desikan-Killiany parcellations and subcortical surfaces (`Desikan et al., 2006`, derived from `aparc+aseg.mgz`) originate from FreeSurfer. Neither upstream repository reproduces FreeSurfer's license file; applicability of the FreeSurfer Software License Agreement v1.0 (Part B) should be reviewed by the project owner or legal counsel prior to commercial or App Store release.
+Both `nilearn`'s `fsaverage5` surface/sulcal files (`Fischl et al., 1999`) and `MICA-MNI/ENIGMA`'s Desikan-Killiany parcellations and subcortical surfaces (`Desikan et al., 2006`, derived from `aparc+aseg.mgz`) originate from FreeSurfer. The same applies to `fsa_{lh,rh}.gii` and `fsa_sphere_{lh,rh}.gii` in ENIGMA. Neither upstream repository reproduces FreeSurfer's license file; applicability of the FreeSurfer Software License Agreement v1.0 (Part B) should be reviewed by the project owner or legal counsel prior to commercial or App Store release.
 
 ### Volumetric atlases and template used for derived surfaces
 `assets-pipeline/derive_atlas_geometry.py` turns these volumes into the surfaces in `assets-pipeline/sources/derived/` (thresholded, smoothed, simplified and in places subdivided by us). The volumes themselves are not shipped. Copies and licence files were taken from https://github.com/data-others/atlas; SHA-256 hashes are in `sources/derived/report.json`.

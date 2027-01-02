@@ -4,6 +4,11 @@ import path from 'node:path';
 import * as THREE from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { loadDistanceFields } from '../../../assets-pipeline/derived';
+import {
+  loadFineCortex,
+  regionFields,
+  splitIntoRegions,
+} from '../../../assets-pipeline/fine-cortex';
 import { mni305ToMni152, mniMmToScene } from '../../../assets-pipeline/gifti';
 import {
   type CheckMesh,
@@ -26,6 +31,7 @@ import {
   raycastCutFace,
   showsCorticalCut,
 } from '../cutFaces';
+import { crossSection, isInsideOutline } from '../crossSection';
 import { CAP_ORDER, findStructuresNearSlice, getCapPose, isCutByPlane } from '../sliceUtils';
 import { needsGhostedSurroundings } from '../studyLogic';
 
@@ -149,7 +155,11 @@ describe('Model surfaces', () => {
           edgeCount.set(key, (edgeCount.get(key) ?? 0) + 1);
         }
       }
-      expect([...edgeCount.values()].filter((n) => n !== 2), node.getName()).toHaveLength(0);
+      // Closed means every edge is shared by an even number of faces. Thinning may pinch two folds
+      // together along an edge (four faces), which the cut's odd-even fill handles correctly.
+      const shared = [...edgeCount.values()];
+      expect(shared.filter((n) => n % 2 !== 0), node.getName()).toHaveLength(0);
+      expect(shared.filter((n) => n > 2).length, node.getName()).toBeLessThan(5);
       const vol = signedVolume({ name: node.getName(), pack: 'cortex', tris, center: [0, 0, 0] });
       expect(vol, node.getName()).toBeGreaterThan(0);
       volumes[node.getName()] = vol;
@@ -308,8 +318,9 @@ describe('Picking and gaps on cut faces', () => {
       quad.position.set(...pose.position);
       quad.scale.set(...pose.scale);
       quad.updateMatrixWorld();
+      const shape = surface(s.meshNode);
       const found: THREE.Intersection[] = [];
-      raycastCutFace(quad, surface(s.meshNode), CAP_ORDER[s.meshNode] + 2, ray, found);
+      raycastCutFace(quad, (p) => isInsideClosedSurface(shape, p), CAP_ORDER[s.meshNode] + 2, ray, found);
       hits.push(...found.map((h) => ({ ...h, name: s.meshNode })));
     }
     return hits.sort((a, b) => a.distance - b.distance)[0]?.name ?? null;
@@ -382,5 +393,75 @@ describe('Picking and gaps on cut faces', () => {
       if (s.pack === 'white_matter' || s.pack === 'vasculature') expect(gap(s.meshNode)).toBe(false);
       if (s.system === 'ventricles') expect(gap(s.meshNode), s.meshNode).toBe(true);
     }
+  });
+});
+
+describe('Fine cortex and cut outlines', () => {
+  it('finds the same inside and outside as the surface itself, on every axis', () => {
+    // A closed stand-in with a cavity, so the outline has an outer and an inner ring
+    const outer = new THREE.IcosahedronGeometry(0.5, 4);
+    const inner = new THREE.IcosahedronGeometry(0.2, 3).scale(-1, 1, 1);
+    const points = [...outer.attributes.position.array, ...inner.attributes.position.array];
+    const ids = new Map<string, number>();
+    const unique: number[] = [];
+    const index: number[] = [];
+    for (let i = 0; i < points.length; i += 3) {
+      const key = points.slice(i, i + 3).map((v) => v.toFixed(5)).join();
+      if (!ids.has(key)) {
+        ids.set(key, ids.size);
+        unique.push(...points.slice(i, i + 3));
+      }
+      index.push(ids.get(key)!);
+    }
+    const shell = new THREE.BufferGeometry();
+    shell.setAttribute('position', new THREE.Float32BufferAttribute(unique, 3));
+    shell.setIndex(index);
+    for (const axis of ['axial', 'coronal', 'sagittal'] as const) {
+      const outline = crossSection(shell, axis, 0.031);
+      expect(outline.length).toBeGreaterThan(0);
+      const k = axis === 'sagittal' ? 0 : axis === 'axial' ? 1 : 2;
+      const at = (r: number) => {
+        const p = new THREE.Vector3(r * 0.6, r * 0.6, r * 0.6);
+        return p.setComponent(k, axis === 'sagittal' ? -0.031 : 0.031);
+      };
+      expect(isInsideOutline(outline, axis, at(0.1)), axis).toBe(false); // in the cavity
+      expect(isInsideOutline(outline, axis, at(0.4)), axis).toBe(true);
+      expect(isInsideOutline(outline, axis, at(0.9)), axis).toBe(false);
+    }
+  });
+
+  it('splits the cortex into regions with no gap or overlap and keeps every source label', () => {
+    const { faces, parents, coarseVertices, shells } = loadFineCortex();
+    const labels = fs
+      .readFileSync('assets-pipeline/sources/aparc_fsa5.csv', 'utf8')
+      .trim()
+      .split(/\s+/)
+      .slice(0, coarseVertices)
+      .map(Number);
+    const fields = regionFields(labels, parents, faces, 4);
+    const moved = labels.filter((label, v) =>
+      [...fields].some(([other, f]) => other !== label && f[v] > fields.get(label)![v]),
+    );
+    expect(moved).toHaveLength(0);
+
+    const area = (pos: ArrayLike<number>, index: ArrayLike<number>) => {
+      const [a, b, c] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+      let sum = 0;
+      for (let i = 0; i < index.length; i += 3) {
+        a.fromArray(pos, index[i] * 3);
+        b.fromArray(pos, index[i + 1] * 3).sub(a);
+        c.fromArray(pos, index[i + 2] * 3).sub(a);
+        sum += b.cross(c).length() / 2;
+      }
+      return sum;
+    };
+    const position = shells.pial_left;
+    const normal = new Float32Array(position.length).fill(1);
+    const shade = new Float32Array(position.length / 3).fill(1);
+    let parts = 0;
+    for (const g of splitIntoRegions({ position, normal, shade }, faces, fields).values()) {
+      parts += area(g.attributes.position.array, g.index!.array);
+    }
+    expect(parts).toBeCloseTo(area(position, faces), 3);
   });
 });

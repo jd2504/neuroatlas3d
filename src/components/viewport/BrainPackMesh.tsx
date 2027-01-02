@@ -11,6 +11,7 @@ import { raycastVisiblePart } from '../../lib/clippedRaycast';
 import {
   STENCIL_CORTEX_BIT,
   STENCIL_COUNT_MASK,
+  isInsideClosedSurface,
   leavesGapInWhiteMatter,
   raycastCutFace,
   showsCorticalCut,
@@ -32,7 +33,7 @@ function ensureMeshoptReady(): Promise<void> {
 /**
  * Fresnel rim + subtle translucent X-Ray shader for Ghost mode.
  * Depth-write disabled with view-angle rim shading eliminates alpha-sorting
- * artifacts on deeply folded fsaverage5 cortical gyri/sulci while preserving landmarks.
+ * artifacts on deeply folded cortical gyri/sulci while preserving landmarks.
  */
 function createGhostMaterial(colorHex: string): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
@@ -278,7 +279,8 @@ function SingleAnatomyMesh({
   const paintOrder = CAP_ORDER[structure.meshNode] ?? 0;
   const capRaycast = useCallback(
     function (this: THREE.Mesh, raycaster: THREE.Raycaster, intersects: THREE.Intersection[]) {
-      raycastCutFace(this, geometry, paintOrder + 2, raycaster, intersects);
+      const inside = (p: THREE.Vector3) => isInsideClosedSurface(geometry, p);
+      raycastCutFace(this, inside, paintOrder + 2, raycaster, intersects);
     },
     [geometry, paintOrder],
   );

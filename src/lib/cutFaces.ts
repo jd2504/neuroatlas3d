@@ -115,7 +115,7 @@ export function nearestSurface<T extends { geometry: THREE.BufferGeometry }>(
  */
 export function raycastCutFace(
   quad: THREE.Mesh,
-  surface: THREE.BufferGeometry,
+  contains: (point: THREE.Vector3) => boolean,
   paintOrder: number,
   raycaster: THREE.Raycaster,
   intersects: THREE.Intersection[],
@@ -123,7 +123,7 @@ export function raycastCutFace(
   const hits: THREE.Intersection[] = [];
   THREE.Mesh.prototype.raycast.call(quad, raycaster, hits);
   const hit = hits[0];
-  if (!hit || !isInsideClosedSurface(surface, hit.point)) return;
+  if (!hit || !contains(hit.point)) return;
   hit.distance -= paintOrder * 1e-6;
   intersects.push(hit);
 }

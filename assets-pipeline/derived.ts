@@ -20,12 +20,12 @@ interface DerivedMesh extends GeometryProvenance {
   indices: string;
 }
 
-function readGz<T>(file: string): T {
+export function readGz<T>(file: string): T {
   return JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(DERIVED_DIR, file))).toString('utf8')) as T;
 }
 
 /** Copies out of Node's shared buffer pool, whose offsets are not aligned for 16-bit views. */
-function decode(b64: string): ArrayBuffer {
+export function decode(b64: string): ArrayBuffer {
   return new Uint8Array(Buffer.from(b64, 'base64')).buffer;
 }
 

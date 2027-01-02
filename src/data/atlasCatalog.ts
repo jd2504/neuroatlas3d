@@ -10,7 +10,7 @@ import { WHITE_MATTER_STRUCTURES } from './catalog/whiteMatter';
  * 179 structures in 5 Meshopt GLB packs, all in MNI152 space. generatedGeometrySource.json records
  * whether each shape comes from a published atlas, a template outline or a schematic.
  *
- * - cortex.glb:             68 fsaverage5 Desikan-Killiany parcels
+ * - cortex.glb:             68 Desikan-Killiany parcels on a 41k fsaverage surface
  * - midbrain_brainstem.glb: 31 midbrain, pons, medulla, cerebellum & cranial nerves I-XII
  * - deep_nuclei.glb:        48 subcortical nuclei & ventricles, including 24 THOMAS thalamic labels
  * - white_matter.glb:       16 commissural, projection & association tracts

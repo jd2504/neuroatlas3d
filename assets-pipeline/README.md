@@ -6,6 +6,8 @@ Reproducible TypeScript scripts for compiling 3D neuroimaging meshes in a unifie
 
 | Script | Command | Output |
 |--------|---------|--------|
+| `derive_fine_cortex.py` | `python assets-pipeline/derive_fine_cortex.py ENIGMA` | Builds the 40,962-vertex pial and white surfaces in `sources/derived/cortex_41k.json.gz`. Only needed when the cortical source changes |
+| `fine-cortex.ts` | used by `build-packs.ts` | Loads those surfaces, cuts smooth region borders and thins triangles within 0.1 mm |
 | `build-packs.ts` | `npm run build:assets` | Compiles BSD-3-Clause `fsaverage5` and ENIGMA `sctx` surfaces (moved from MNI305 to MNI152), the derived surfaces in `sources/derived/`, and 41 schematic shapes into 5 Meshopt-compressed `.glb` packs in `public/models/`, `public/models/manifest.json`, `src/data/generatedCameraFocus.json`, `src/data/generatedModelVersion.json`, and `src/data/generatedOccludedTargets.json`. |
 | `derive_atlas_geometry.py` | `python assets-pipeline/derive_atlas_geometry.py <volumes>` | Rebuilds `sources/derived/` from THOMAS, ATAG, CerebrA and the ICBM152 T1/T2 averages. Only needed when a source or rule changes. Add `--check sheet.png` to draw the outlines over the template. |
 | `derived.ts` | *(library)* | Loads the derived surfaces and keeps schematic vessels and nerves outside tissue and tracts inside white matter. |

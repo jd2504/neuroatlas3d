@@ -5,139 +5,139 @@
  },
  "L_ctx_bankssts": {
   "kind": "atlas",
-  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+  "note": "fsaverage cortical surface, Desikan-Killiany parcel (Desikan et al. 2006)"
  },
  "L_ctx_caudalanteriorcingulate": {
   "kind": "atlas",
-  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+  "note": "fsaverage cortical surface, Desikan-Killiany parcel (Desikan et al. 2006)"
  },
  "L_ctx_caudalmiddlefrontal": {
   "kind": "atlas",
-  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+  "note": "fsaverage cortical surface, Desikan-Killiany parcel (Desikan et al. 2006)"
  },
  "L_ctx_cuneus": {
   "kind": "atlas",
-  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+  "note": "fsaverage cortical surface, Desikan-Killiany parcel (Desikan et al. 2006)"
  },
  "L_ctx_entorhinal": {
   "kind": "atlas",
-  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+  "note": "fsaverage cortical surface, Desikan-Killiany parcel (Desikan et al. 2006)"
  },
  "L_ctx_frontalpole": {
   "kind": "atlas",
-  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+  "note": "fsaverage cortical surface, Desikan-Killiany parcel (Desikan et al. 2006)"
  },
  "L_ctx_fusiform": {
   "kind": "atlas",
-  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+  "note": "fsaverage cortical surface, Desikan-Killiany parcel (Desikan et al. 2006)"
  },
  "L_ctx_inferiorparietal": {
   "kind": "atlas",
-  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+  "note": "fsaverage cortical surface, Desikan-Killiany parcel (Desikan et al. 2006)"
  },
  "L_ctx_inferiortemporal": {
   "kind": "atlas",
-  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+  "note": "fsaverage cortical surface, Desikan-Killiany parcel (Desikan et al. 2006)"
  },
  "L_ctx_insula": {
   "kind": "atlas",
-  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+  "note": "fsaverage cortical surface, Desikan-Killiany parcel (Desikan et al. 2006)"
  },
  "L_ctx_isthmuscingulate": {
   "kind": "atlas",
-  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+  "note": "fsaverage cortical surface, Desikan-Killiany parcel (Desikan et al. 2006)"
  },
  "L_ctx_lateraloccipital": {
   "kind": "atlas",
-  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+  "note": "fsaverage cortical surface, Desikan-Killiany parcel (Desikan et al. 2006)"
  },
  "L_ctx_lateralorbitofrontal": {
   "kind": "atlas",
-  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+  "note": "fsaverage cortical surface, Desikan-Killiany parcel (Desikan et al. 2006)"
  },
  "L_ctx_lingual": {
   "kind": "atlas",
-  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+  "note": "fsaverage cortical surface, Desikan-Killiany parcel (Desikan et al. 2006)"
  },
  "L_ctx_medialorbitofrontal": {
   "kind": "atlas",
-  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+  "note": "fsaverage cortical surface, Desikan-Killiany parcel (Desikan et al. 2006)"
  },
  "L_ctx_middletemporal": {
   "kind": "atlas",
-  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+  "note": "fsaverage cortical surface, Desikan-Killiany parcel (Desikan et al. 2006)"
  },
  "L_ctx_paracentral": {
   "kind": "atlas",
-  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+  "note": "fsaverage cortical surface, Desikan-Killiany parcel (Desikan et al. 2006)"
  },
  "L_ctx_parahippocampal": {
   "kind": "atlas",
-  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+  "note": "fsaverage cortical surface, Desikan-Killiany parcel (Desikan et al. 2006)"
  },
  "L_ctx_parsopercularis": {
   "kind": "atlas",
-  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+  "note": "fsaverage cortical surface, Desikan-Killiany parcel (Desikan et al. 2006)"
  },
  "L_ctx_parsorbitalis": {
   "kind": "atlas",
-  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+  "note": "fsaverage cortical surface, Desikan-Killiany parcel (Desikan et al. 2006)"
  },
  "L_ctx_parstriangularis": {
   "kind": "atlas",
-  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+  "note": "fsaverage cortical surface, Desikan-Killiany parcel (Desikan et al. 2006)"
  },
  "L_ctx_pericalcarine": {
   "kind": "atlas",
-  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+  "note": "fsaverage cortical surface, Desikan-Killiany parcel (Desikan et al. 2006)"
  },
  "L_ctx_postcentral": {
   "kind": "atlas",
-  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+  "note": "fsaverage cortical surface, Desikan-Killiany parcel (Desikan et al. 2006)"
  },
  "L_ctx_posteriorcingulate": {
   "kind": "atlas",
-  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+  "note": "fsaverage cortical surface, Desikan-Killiany parcel (Desikan et al. 2006)"
  },
  "L_ctx_precentral": {
   "kind": "atlas",
-  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+  "note": "fsaverage cortical surface, Desikan-Killiany parcel (Desikan et al. 2006)"
  },
  "L_ctx_precuneus": {
   "kind": "atlas",
-  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+  "note": "fsaverage cortical surface, Desikan-Killiany parcel (Desikan et al. 2006)"
  },
  "L_ctx_rostralanteriorcingulate": {
   "kind": "atlas",
-  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+  "note": "fsaverage cortical surface, Desikan-Killiany parcel (Desikan et al. 2006)"
  },
  "L_ctx_rostralmiddlefrontal": {
   "kind": "atlas",
-  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+  "note": "fsaverage cortical surface, Desikan-Killiany parcel (Desikan et al. 2006)"
  },
  "L_ctx_superiorfrontal": {
   "kind": "atlas",
-  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+  "note": "fsaverage cortical surface, Desikan-Killiany parcel (Desikan et al. 2006)"
  },
  "L_ctx_superiorparietal": {
   "kind": "atlas",
-  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+  "note": "fsaverage cortical surface, Desikan-Killiany parcel (Desikan et al. 2006)"
  },
  "L_ctx_superiortemporal": {
   "kind": "atlas",
-  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+  "note": "fsaverage cortical surface, Desikan-Killiany parcel (Desikan et al. 2006)"
  },
  "L_ctx_supramarginal": {
   "kind": "atlas",
-  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+  "note": "fsaverage cortical surface, Desikan-Killiany parcel (Desikan et al. 2006)"
  },
  "L_ctx_temporalpole": {
   "kind": "atlas",
-  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+  "note": "fsaverage cortical surface, Desikan-Killiany parcel (Desikan et al. 2006)"
  },
  "L_ctx_transversetemporal": {
   "kind": "atlas",
-  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+  "note": "fsaverage cortical surface, Desikan-Killiany parcel (Desikan et al. 2006)"
  },
  "L_deep_accumbens": {
   "kind": "atlas",
@@ -433,139 +433,139 @@
  },
  "R_ctx_bankssts": {
   "kind": "atlas",
-  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+  "note": "fsaverage cortical surface, Desikan-Killiany parcel (Desikan et al. 2006)"
  },
  "R_ctx_caudalanteriorcingulate": {
   "kind": "atlas",
-  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+  "note": "fsaverage cortical surface, Desikan-Killiany parcel (Desikan et al. 2006)"
  },
  "R_ctx_caudalmiddlefrontal": {
   "kind": "atlas",
-  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+  "note": "fsaverage cortical surface, Desikan-Killiany parcel (Desikan et al. 2006)"
  },
  "R_ctx_cuneus": {
   "kind": "atlas",
-  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+  "note": "fsaverage cortical surface, Desikan-Killiany parcel (Desikan et al. 2006)"
  },
  "R_ctx_entorhinal": {
   "kind": "atlas",
-  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+  "note": "fsaverage cortical surface, Desikan-Killiany parcel (Desikan et al. 2006)"
  },
  "R_ctx_frontalpole": {
   "kind": "atlas",
-  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+  "note": "fsaverage cortical surface, Desikan-Killiany parcel (Desikan et al. 2006)"
  },
  "R_ctx_fusiform": {
   "kind": "atlas",
-  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+  "note": "fsaverage cortical surface, Desikan-Killiany parcel (Desikan et al. 2006)"
  },
  "R_ctx_inferiorparietal": {
   "kind": "atlas",
-  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+  "note": "fsaverage cortical surface, Desikan-Killiany parcel (Desikan et al. 2006)"
  },
  "R_ctx_inferiortemporal": {
   "kind": "atlas",
-  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+  "note": "fsaverage cortical surface, Desikan-Killiany parcel (Desikan et al. 2006)"
  },
  "R_ctx_insula": {
   "kind": "atlas",
-  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+  "note": "fsaverage cortical surface, Desikan-Killiany parcel (Desikan et al. 2006)"
  },
  "R_ctx_isthmuscingulate": {
   "kind": "atlas",
-  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+  "note": "fsaverage cortical surface, Desikan-Killiany parcel (Desikan et al. 2006)"
  },
  "R_ctx_lateraloccipital": {
   "kind": "atlas",
-  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+  "note": "fsaverage cortical surface, Desikan-Killiany parcel (Desikan et al. 2006)"
  },
  "R_ctx_lateralorbitofrontal": {
   "kind": "atlas",
-  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+  "note": "fsaverage cortical surface, Desikan-Killiany parcel (Desikan et al. 2006)"
  },
  "R_ctx_lingual": {
   "kind": "atlas",
-  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+  "note": "fsaverage cortical surface, Desikan-Killiany parcel (Desikan et al. 2006)"
  },
  "R_ctx_medialorbitofrontal": {
   "kind": "atlas",
-  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+  "note": "fsaverage cortical surface, Desikan-Killiany parcel (Desikan et al. 2006)"
  },
  "R_ctx_middletemporal": {
   "kind": "atlas",
-  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+  "note": "fsaverage cortical surface, Desikan-Killiany parcel (Desikan et al. 2006)"
  },
  "R_ctx_paracentral": {
   "kind": "atlas",
-  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+  "note": "fsaverage cortical surface, Desikan-Killiany parcel (Desikan et al. 2006)"
  },
  "R_ctx_parahippocampal": {
   "kind": "atlas",
-  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+  "note": "fsaverage cortical surface, Desikan-Killiany parcel (Desikan et al. 2006)"
  },
  "R_ctx_parsopercularis": {
   "kind": "atlas",
-  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+  "note": "fsaverage cortical surface, Desikan-Killiany parcel (Desikan et al. 2006)"
  },
  "R_ctx_parsorbitalis": {
   "kind": "atlas",
-  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+  "note": "fsaverage cortical surface, Desikan-Killiany parcel (Desikan et al. 2006)"
  },
  "R_ctx_parstriangularis": {
   "kind": "atlas",
-  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+  "note": "fsaverage cortical surface, Desikan-Killiany parcel (Desikan et al. 2006)"
  },
  "R_ctx_pericalcarine": {
   "kind": "atlas",
-  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+  "note": "fsaverage cortical surface, Desikan-Killiany parcel (Desikan et al. 2006)"
  },
  "R_ctx_postcentral": {
   "kind": "atlas",
-  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+  "note": "fsaverage cortical surface, Desikan-Killiany parcel (Desikan et al. 2006)"
  },
  "R_ctx_posteriorcingulate": {
   "kind": "atlas",
-  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+  "note": "fsaverage cortical surface, Desikan-Killiany parcel (Desikan et al. 2006)"
  },
  "R_ctx_precentral": {
   "kind": "atlas",
-  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+  "note": "fsaverage cortical surface, Desikan-Killiany parcel (Desikan et al. 2006)"
  },
  "R_ctx_precuneus": {
   "kind": "atlas",
-  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+  "note": "fsaverage cortical surface, Desikan-Killiany parcel (Desikan et al. 2006)"
  },
  "R_ctx_rostralanteriorcingulate": {
   "kind": "atlas",
-  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+  "note": "fsaverage cortical surface, Desikan-Killiany parcel (Desikan et al. 2006)"
  },
  "R_ctx_rostralmiddlefrontal": {
   "kind": "atlas",
-  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+  "note": "fsaverage cortical surface, Desikan-Killiany parcel (Desikan et al. 2006)"
  },
  "R_ctx_superiorfrontal": {
   "kind": "atlas",
-  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+  "note": "fsaverage cortical surface, Desikan-Killiany parcel (Desikan et al. 2006)"
  },
  "R_ctx_superiorparietal": {
   "kind": "atlas",
-  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+  "note": "fsaverage cortical surface, Desikan-Killiany parcel (Desikan et al. 2006)"
  },
  "R_ctx_superiortemporal": {
   "kind": "atlas",
-  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+  "note": "fsaverage cortical surface, Desikan-Killiany parcel (Desikan et al. 2006)"
  },
  "R_ctx_supramarginal": {
   "kind": "atlas",
-  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+  "note": "fsaverage cortical surface, Desikan-Killiany parcel (Desikan et al. 2006)"
  },
  "R_ctx_temporalpole": {
   "kind": "atlas",
-  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+  "note": "fsaverage cortical surface, Desikan-Killiany parcel (Desikan et al. 2006)"
  },
  "R_ctx_transversetemporal": {
   "kind": "atlas",
-  "note": "fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)"
+  "note": "fsaverage cortical surface, Desikan-Killiany parcel (Desikan et al. 2006)"
  },
  "R_deep_accumbens": {
   "kind": "atlas",
