@@ -1,3 +1,4 @@
+import { ATLAS_STRUCTURES } from '../data/atlasCatalog';
 import type { AtlasStructure } from '../types/anatomy';
 
 const STOP_WORDS = new Set(['the', 'of', 'and', 'area', 'region', 'gland']);
@@ -19,96 +20,153 @@ function stripLaterality(text: string): string {
     .trim();
 }
 
-export function levenshteinDistance(a: string, b: string): number {
+let prevRow = new Uint16Array(64);
+let currRow = new Uint16Array(64);
+
+/** Edit distance, or Infinity as soon as it is certain to exceed `limit`. */
+export function levenshteinDistance(a: string, b: string, limit = Infinity): number {
   if (a === b) return 0;
-  if (a.length === 0) return b.length;
-  if (b.length === 0) return a.length;
-
-  const prev = new Array<number>(b.length + 1);
-  const curr = new Array<number>(b.length + 1);
-
-  for (let j = 0; j <= b.length; j++) prev[j] = j;
+  if (Math.abs(a.length - b.length) > limit) return Infinity;
+  if (b.length >= prevRow.length) {
+    prevRow = new Uint16Array(b.length * 2);
+    currRow = new Uint16Array(b.length * 2);
+  }
+  for (let j = 0; j <= b.length; j++) prevRow[j] = j;
 
   for (let i = 1; i <= a.length; i++) {
-    curr[0] = i;
+    const ch = a.charCodeAt(i - 1);
+    let best = i;
+    currRow[0] = i;
     for (let j = 1; j <= b.length; j++) {
-      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
-      curr[j] = Math.min(prev[j] + 1, curr[j - 1] + 1, prev[j - 1] + cost);
+      const cost = ch === b.charCodeAt(j - 1) ? 0 : 1;
+      const d = Math.min(prevRow[j] + 1, currRow[j - 1] + 1, prevRow[j - 1] + cost);
+      currRow[j] = d;
+      if (d < best) best = d;
     }
-    for (let j = 0; j <= b.length; j++) prev[j] = curr[j];
+    if (best > limit) return Infinity;
+    [prevRow, currRow] = [currRow, prevRow];
   }
-  return prev[b.length];
+  const distance = prevRow[b.length];
+  return distance > limit ? Infinity : distance;
 }
 
 export interface FuzzyMatchResult {
   isCorrect: boolean;
   matchedLabel: string;
   similarity: number;
+  reason?: 'too_general' | 'wrong_side' | 'other_structure' | 'no_match';
+}
+
+const words = (text: string) =>
+  text.split(' ').filter((t) => t && !STOP_WORDS.has(t)).sort().join(' ');
+
+/** Name and synonyms without side words. Names like "Precentral Gyrus (M1)" also match on either part. */
+function labelsOf(structure: AtlasStructure): string[] {
+  const raw = [structure.name, ...structure.synonyms];
+  const split = raw.flatMap((r) => [
+    r,
+    r.replace(/\([^)]*\)/g, ' '),
+    ...[...r.matchAll(/\(([^)]+)\)/g)].map((m) => m[1]),
+    ...r.split(/ [\u2014/&] /),
+  ]);
+  return [...new Set(split.map((r) => stripLaterality(normalizeAnatomyText(r))).filter((l) => l.length >= 2))];
+}
+
+const structureKey = (s: AtlasStructure) => stripLaterality(normalizeAnatomyText(s.name));
+
+/** Every accepted label in the atlas, with the structures (ignoring side) that carry it. */
+const LABEL_OWNERS = (() => {
+  const owners = new Map<string, Set<string>>();
+  for (const s of ATLAS_STRUCTURES) {
+    for (const label of labelsOf(s)) {
+      if (!owners.has(label)) owners.set(label, new Set());
+      owners.get(label)!.add(structureKey(s));
+    }
+  }
+  return owners;
+})();
+
+/** More slips than this are never accepted. */
+const MAX_TYPOS = 3;
+
+const LABELS = [...LABEL_OWNERS].map(([label, owners]) => ({ label, owners, sorted: words(label) }));
+
+interface NearLabel {
+  label: string;
+  owners: Set<string>;
+  distance: number;
+}
+
+let lastScan: { answer: string; near: NearLabel[] } | null = null;
+
+/** Labels within MAX_TYPOS of the answer, ignoring word order. Does not depend on the target. */
+function labelsNear(answer: string): NearLabel[] {
+  if (lastScan?.answer === answer) return lastScan.near;
+  const sorted = words(answer);
+  const near: NearLabel[] = [];
+  for (const { label, owners, sorted: labelSorted } of LABELS) {
+    const distance = Math.min(
+      levenshteinDistance(answer, label, MAX_TYPOS),
+      levenshteinDistance(sorted, labelSorted, MAX_TYPOS),
+    );
+    if (distance <= MAX_TYPOS) near.push({ label, owners, distance });
+  }
+  lastScan = { answer, near };
+  return near;
+}
+
+/** Roughly one slip per six letters; short names and abbreviations must be exact. */
+const allowedTypos = (label: string) => (label.length < 5 ? 0 : Math.min(MAX_TYPOS, Math.ceil(label.length / 6)));
+
+function statedSide(text: string): 'left' | 'right' | null {
+  const left = /\b(left|l|sinister)\b/.test(text);
+  const right = /\b(right|r|dexter)\b/.test(text);
+  return left === right ? null : left ? 'left' : 'right';
 }
 
 /**
- * Evaluates a free-text anatomical answer against a structure's primary name
- * and synonyms with typo tolerance and optional laterality forgiveness.
+ * Grades a typed answer. Small typos and a missing side are accepted. An answer is wrong when it
+ * names another structure at least as closely ("superior" for "inferior" colliculus), names a group
+ * the target merely belongs to ("frontal lobe"), or states the wrong side.
  */
 export function evaluateAnatomyAnswer(
   userInput: string,
   structure: AtlasStructure,
 ): FuzzyMatchResult {
-  const normalizedInput = normalizeAnatomyText(userInput);
-  if (normalizedInput.length < 2) {
-    return { isCorrect: false, matchedLabel: structure.name, similarity: 0 };
-  }
+  const typed = normalizeAnatomyText(userInput);
+  const answer = stripLaterality(typed);
+  const fail = (reason: FuzzyMatchResult['reason'], similarity = 0): FuzzyMatchResult => ({
+    isCorrect: false,
+    matchedLabel: structure.name,
+    similarity,
+    reason,
+  });
+  if (answer.length < 2) return fail('no_match');
 
-  const candidates = [structure.name, ...structure.synonyms];
-  let bestSimilarity = 0;
-  let bestLabel = structure.name;
-
-  for (const rawCandidate of candidates) {
-    const normCand = normalizeAnatomyText(rawCandidate);
-    const variants = [normCand, stripLaterality(normCand)].filter((v) => v.length >= 2);
-    const inputVariants = [normalizedInput, stripLaterality(normalizedInput)].filter(
-      (v) => v.length >= 2,
-    );
-
-    for (const cand of variants) {
-      for (const inp of inputVariants) {
-        if (inp === cand) {
-          return { isCorrect: true, matchedLabel: rawCandidate, similarity: 1 };
-        }
-        const maxLen = Math.max(inp.length, cand.length);
-        const dist = levenshteinDistance(inp, cand);
-        const sim = 1 - dist / maxLen;
-        if (sim > bestSimilarity) {
-          bestSimilarity = sim;
-          bestLabel = rawCandidate;
-        }
-      }
-    }
-
-    // Token subset check for multi-word names (e.g., "pons" for "Pons Varolii")
-    const candTokens = stripLaterality(normCand)
-      .split(' ')
-      .filter((t) => t.length > 2 && !STOP_WORDS.has(t));
-    const inpTokens = stripLaterality(normalizedInput)
-      .split(' ')
-      .filter((t) => t.length > 2 && !STOP_WORDS.has(t));
-    if (
-      candTokens.length > 0 &&
-      inpTokens.length === candTokens.length &&
-      candTokens.every((ct) =>
-        inpTokens.some((it) => levenshteinDistance(it, ct) <= (ct.length >= 6 ? 2 : 1)),
-      )
-    ) {
-      return { isCorrect: true, matchedLabel: rawCandidate, similarity: 0.92 };
+  const key = structureKey(structure);
+  let ownDistance = Infinity;
+  let ownLabel = structure.name;
+  let otherDistance = Infinity;
+  for (const { label, owners, distance } of labelsNear(answer)) {
+    if (!owners.has(key)) {
+      otherDistance = Math.min(otherDistance, distance);
+    } else if (distance < ownDistance || (distance === ownDistance && owners.size === 1)) {
+      ownDistance = distance;
+      ownLabel = label;
     }
   }
 
-  const threshold = normalizedInput.length <= 5 ? 0.8 : 0.78;
-  return {
-    isCorrect: bestSimilarity >= threshold,
-    matchedLabel: bestLabel,
-    similarity: Number(bestSimilarity.toFixed(2)),
-  };
+  if (ownDistance === Infinity) return fail('no_match');
+  const similarity = Number(Math.max(0, 1 - ownDistance / Math.max(answer.length, ownLabel.length)).toFixed(2));
+  if (ownDistance > allowedTypos(ownLabel)) return fail('no_match', similarity);
+  if (otherDistance <= ownDistance) return fail('other_structure', similarity);
+  if ((LABEL_OWNERS.get(ownLabel)?.size ?? 1) > 1) return fail('too_general', similarity);
+
+  const side = statedSide(typed);
+  if (side && structure.hemisphere !== 'midline' && side !== structure.hemisphere) {
+    return fail('wrong_side', similarity);
+  }
+  return { isCorrect: true, matchedLabel: ownLabel, similarity };
 }
 
 /** Smallest pool the wrong answers are drawn from, so choices vary between questions. */

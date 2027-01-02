@@ -116,11 +116,9 @@ function CameraRig() {
 }
 
 /**
- * Renders the solid cross-section stencil cap plane + subtle frame border
- * aligned with the active single slicing plane.
+ * Outlines the active slicing plane. Each structure draws its own cut face (see BrainPackMesh).
  */
-function SliceCapPlane({ plane }: { plane: THREE.Plane | null }) {
-  const shadingMode = useAtlasStore((s) => s.shadingMode);
+function SlicePlaneFrame({ plane }: { plane: THREE.Plane | null }) {
   const { invalidate } = useThree();
 
   const { position, quaternion } = useMemo(() => {
@@ -140,30 +138,12 @@ function SliceCapPlane({ plane }: { plane: THREE.Plane | null }) {
 
   useEffect(() => {
     invalidate();
-  }, [plane, shadingMode, invalidate]);
+  }, [plane, invalidate]);
 
   if (!plane) return null;
 
-  const capColor = shadingMode === 'tissue' ? '#d4c3b4' : '#334155';
-
   return (
     <group position={position} quaternion={quaternion}>
-      {/* Solid stencil-masked anatomical cross-section cap */}
-      <mesh renderOrder={2} raycast={() => null}>
-        <planeGeometry args={[2.6, 2.6]} />
-        <meshStandardMaterial
-          color={capColor}
-          roughness={0.78}
-          metalness={0.02}
-          side={THREE.DoubleSide}
-          stencilWrite
-          stencilRef={0}
-          stencilFunc={THREE.NotEqualStencilFunc}
-          stencilFail={THREE.ZeroStencilOp}
-          stencilZFail={THREE.ZeroStencilOp}
-          stencilZPass={THREE.ZeroStencilOp}
-        />
-      </mesh>
       {/* Subtle anatomical slice plane perimeter reticle */}
       <lineSegments renderOrder={12} raycast={() => null}>
         <edgesGeometry args={[new THREE.PlaneGeometry(1.85, 1.85)]} />
@@ -233,7 +213,7 @@ function BrainScene() {
         ))}
       </group>
 
-      <SliceCapPlane plane={clipPlane} />
+      <SlicePlaneFrame plane={clipPlane} />
       <CameraRig />
     </>
   );

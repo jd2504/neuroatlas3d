@@ -10,7 +10,7 @@ const RAW_DEEP_NUCLEI: RawEntry[] = [
   {
     id: 'L_deep_thalamus',
     name: 'Thalamus (Left)',
-    synonyms: ['Left Dorsal Thalamus', 'VPL VPM LGN MGN', 'Diencephalic Relay'],
+    synonyms: ['Left Dorsal Thalamus', 'Diencephalic Relay'],
     system: 'diencephalon',
     hemisphere: 'left',
     ontologyId: 'FMA:258716',

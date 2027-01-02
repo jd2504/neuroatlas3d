@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Document, NodeIO } from '@gltf-transform/core';
 import { EXTMeshoptCompression, KHRMeshQuantization } from '@gltf-transform/extensions';
-import { meshopt, simplify } from '@gltf-transform/functions';
+import { meshopt } from '@gltf-transform/functions';
 import { MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
 import {
   DESIKAN_KILLIANY_35,
@@ -13,8 +13,16 @@ import {
   ENIGMA_SCTX_RIGHT_MAP,
   loadGiftiShape,
   loadGiftiSurface,
+  mni305ToMni152,
   mniMmToScene,
 } from './gifti';
+import {
+  type FieldName,
+  type GeometryProvenance,
+  fitCentreLine,
+  loadDerivedMeshes,
+  loadDistanceFields,
+} from './derived';
 import { findOccludedTargets, loadPackMeshes } from './mesh-checks';
 import type {
   AtlasManifest,
@@ -28,7 +36,46 @@ const SOURCES_DIR = path.resolve(process.cwd(), 'assets-pipeline/sources');
 const OUT_DIR = path.resolve(process.cwd(), 'public/models');
 const FOCUS_OUT = path.resolve(process.cwd(), 'src/data/generatedCameraFocus.json');
 const VERSION_OUT = path.resolve(process.cwd(), 'src/data/generatedModelVersion.json');
+const SOURCE_OUT = path.resolve(process.cwd(), 'src/data/generatedGeometrySource.json');
+const BOUNDS_OUT = path.resolve(process.cwd(), 'src/data/generatedBounds.json');
 const OCCLUDED_OUT = path.resolve(process.cwd(), 'src/data/generatedOccludedTargets.json');
+
+// ============================================================================
+// ATLAS-DERIVED MESHES & ANATOMICAL PLACEMENT RULES
+// ============================================================================
+
+const derived = loadDerivedMeshes();
+const distance = loadDistanceFields();
+const provenance: Record<string, GeometryProvenance> = {};
+
+type Vec3 = [number, number, number];
+
+/** Meshes from published atlases or the MNI152 template, by node name. */
+function takeDerived(names: string[]): Record<string, THREE.BufferGeometry> {
+  return Object.fromEntries(
+    names.map((name) => {
+      const m = derived.get(name);
+      if (!m) throw new Error(`No derived mesh for ${name}`);
+      provenance[name] = { kind: m.kind, note: m.note };
+      return [name, m.geometry];
+    }),
+  );
+}
+
+const fit = (field: FieldName, side: 'outside' | 'inside', clearanceMm: number) =>
+  (points: Vec3[], pins: { pinStart?: boolean; pinEnd?: boolean } = {}) =>
+    fitCentreLine(distance, points, { field, side, clearanceMm, ...pins });
+
+/** Artery, sinus or nerve running in the subarachnoid space: kept out of brain tissue. */
+const inCistern = (radiusMm: number) => fit('tissue', 'outside', radiusMm);
+/** Fibre tract: kept inside white matter. */
+const inWhiteMatter = fit('white', 'inside', 1.2);
+
+/** Left and right copies of a midline-symmetric waypoint list; the left copy comes first. */
+const mirrored = (points: Vec3[]): [Vec3[], Vec3[]] => [
+  points.map(([x, y, z]) => [-x, y, z]),
+  points,
+];
 
 // ============================================================================
 // GEOMETRY UTILITIES (approx. MNI mm -> Three.js Y-up scene + Vertex AO Baking)
@@ -74,8 +121,6 @@ function createMniEllipsoid(opts: {
   radiusMm: [number, number, number];
   rotation?: [number, number, number];
   detail?: number;
-  folia?: boolean;
-  taper?: (v: THREE.Vector3) => void;
 }): THREE.BufferGeometry {
   const geo = new THREE.SphereGeometry(1, opts.detail ?? 24, opts.detail ?? 18);
   const pos = geo.attributes.position as THREE.BufferAttribute;
@@ -85,8 +130,6 @@ function createMniEllipsoid(opts: {
 
   for (let i = 0; i < pos.count; i++) {
     v.fromBufferAttribute(pos, i);
-    if (opts.taper) opts.taper(v);
-
     v.x *= opts.radiusMm[0];
     v.y *= opts.radiusMm[1];
     v.z *= opts.radiusMm[2];
@@ -96,18 +139,8 @@ function createMniEllipsoid(opts: {
     const my = v.y + opts.centerMm[1];
     const mz = v.z + opts.centerMm[2];
 
-    let [sx, sy, sz] = mniMmToScene(mx, my, mz);
-    let ao = 0.96;
-
-    if (opts.folia) {
-      const wave = Math.sin(sy * 145 + sz * 22);
-      const len = Math.hypot(v.x, v.y, v.z) || 1;
-      const disp = wave * 0.0065;
-      sx -= (v.x / len) * disp; // scene X is patient left, so it runs opposite to MNI X
-      sy += (v.z / len) * disp;
-      sz += (v.y / len) * disp;
-      ao = 0.78 + 0.22 * (wave * 0.5 + 0.5);
-    }
+    const [sx, sy, sz] = mniMmToScene(mx, my, mz);
+    const ao = 0.96;
 
     pos.setXYZ(i, sx, sy, sz);
     colors[i * 3] = ao;
@@ -205,19 +238,21 @@ function createMniTube(
  * normals across the full template surface first (so gyral boundaries stay seamless).
  */
 function extractGiftiParcels(opts: {
-  positionsMni: Float32Array;
+  positionsMni305: Float32Array;
   indices: Int32Array;
   labels: number[];
   sulc?: Float32Array;
   labelToMeshNode: (label: number) => string | null;
 }): Record<string, THREE.BufferGeometry> {
-  const vCount = opts.positionsMni.length / 3;
+  const vCount = opts.positionsMni305.length / 3;
   const scenePos = new Float32Array(vCount * 3);
   for (let i = 0; i < vCount; i++) {
     const [sx, sy, sz] = mniMmToScene(
-      opts.positionsMni[i * 3],
-      opts.positionsMni[i * 3 + 1],
-      opts.positionsMni[i * 3 + 2],
+      ...mni305ToMni152(
+        opts.positionsMni305[i * 3],
+        opts.positionsMni305[i * 3 + 1],
+        opts.positionsMni305[i * 3 + 2],
+      ),
     );
     scenePos[i * 3] = sx;
     scenePos[i * 3 + 1] = sy;
@@ -324,7 +359,7 @@ function buildCortexPack(): Record<string, THREE.BufferGeometry> {
     .map(Number);
 
   const leftMeshes = extractGiftiParcels({
-    positionsMni: pialL.positions,
+    positionsMni305: pialL.positions,
     indices: pialL.indices,
     labels: aparc.slice(0, 10242),
     sulc: sulcL,
@@ -335,7 +370,7 @@ function buildCortexPack(): Record<string, THREE.BufferGeometry> {
   });
 
   const rightMeshes = extractGiftiParcels({
-    positionsMni: pialR.positions,
+    positionsMni305: pialR.positions,
     indices: pialR.indices,
     labels: aparc.slice(10242, 20484),
     sulc: sulcR,
@@ -354,92 +389,54 @@ function buildCortexPack(): Record<string, THREE.BufferGeometry> {
 // ============================================================================
 
 function buildMidbrainBrainstemPack(): Record<string, THREE.BufferGeometry> {
-  // Schematic coordinates in approx. MNI mm (X=Right, Y=Anterior, Z=Superior) co-registered to fsaverage5 (MNI305) & ENIGMA sctx
-  const meshes: Record<string, THREE.BufferGeometry> = {
-    // Midbrain (12)
-    M_mb_tegmentum: createMniEllipsoid({ centerMm: [0, -24, -10], radiusMm: [11, 9, 10], detail: 22 }),
-    L_mb_peduncle: createMniTube([[-6, -22, -17], [-9, -18, -10], [-12, -15, -3]], (t) => 5.4 + t * 1.6, 18, 12),
-    R_mb_peduncle: createMniTube([[6, -22, -17], [9, -18, -10], [12, -15, -3]], (t) => 5.4 + t * 1.6, 18, 12),
-    L_mb_sup_colliculus: createMniEllipsoid({ centerMm: [-4.2, -32.5, -5.5], radiusMm: [4.2, 3.8, 3.6], detail: 16 }),
-    R_mb_sup_colliculus: createMniEllipsoid({ centerMm: [4.2, -32.5, -5.5], radiusMm: [4.2, 3.8, 3.6], detail: 16 }),
-    L_mb_inf_colliculus: createMniEllipsoid({ centerMm: [-4.0, -33.5, -12.0], radiusMm: [3.8, 3.4, 3.3], detail: 16 }),
-    R_mb_inf_colliculus: createMniEllipsoid({ centerMm: [4.0, -33.5, -12.0], radiusMm: [3.8, 3.4, 3.3], detail: 16 }),
-    L_mb_substantia_nigra: createMniEllipsoid({ centerMm: [-6.8, -19.5, -10.5], radiusMm: [5.0, 2.4, 4.2], rotation: [0.2, 0.35, -0.2], detail: 16 }),
-    R_mb_substantia_nigra: createMniEllipsoid({ centerMm: [6.8, -19.5, -10.5], radiusMm: [5.0, 2.4, 4.2], rotation: [0.2, -0.35, 0.2], detail: 16 }),
-    L_mb_red_nucleus: createMniEllipsoid({ centerMm: [-4.5, -22.5, -8.5], radiusMm: [3.4, 3.4, 4.0], detail: 14 }),
-    R_mb_red_nucleus: createMniEllipsoid({ centerMm: [4.5, -22.5, -8.5], radiusMm: [3.4, 3.4, 4.0], detail: 14 }),
-    M_mb_pag: createMniTube([[0, -28.5, -4], [0, -29.5, -10], [0, -31.0, -16]], () => 3.2, 14, 10),
+  /** Paired nerve root: first waypoint sits on the brainstem, the rest are kept in the cistern. */
+  const nerve = (points: Vec3[], radiusMm: number, radius: (t: number) => number = () => radiusMm) =>
+    mergeClean(
+      mirrored(points).map((side) =>
+        createMniTube(inCistern(radiusMm)(side, { pinStart: true }), radius, 24, 10),
+      ),
+    );
 
-    // Pons & Medulla (4)
-    M_bs_pons_ventral: createMniEllipsoid({
-      centerMm: [0, -24.5, -28.5],
-      radiusMm: [16.5, 11.5, 12.5],
-      detail: 28,
-      taper: (v) => {
-        if (v.y > 0.25) v.y -= Math.exp(-Math.pow(v.x / 0.26, 2)) * 0.14 * v.y;
-      },
-    }),
-    M_bs_pons_tegmentum: createMniEllipsoid({ centerMm: [0, -33.5, -28.0], radiusMm: [12.0, 6.5, 11.0], detail: 20 }),
-    M_bs_medulla_pyramids: createMniTube([[0, -30.5, -40], [0, -33.5, -52], [0, -35.5, -65]], (t) => 9.0 - t * 3.2, 20, 14),
-    M_bs_medulla_dorsal: createMniTube([[0, -36.0, -40], [0, -38.5, -52], [0, -39.5, -63]], (t) => 7.2 - t * 2.4, 18, 12),
-
-    // Cerebellum (3) — nestled neatly beneath real occipital tentorium
-    L_cerebellum: createMniEllipsoid({ centerMm: [-23, -58, -36], radiusMm: [24, 22, 17], detail: 30, folia: true }),
-    R_cerebellum: createMniEllipsoid({ centerMm: [23, -58, -36], radiusMm: [24, 22, 17], detail: 30, folia: true }),
-    M_cerebellum_vermis: createMniEllipsoid({ centerMm: [0, -56, -34], radiusMm: [8.5, 18, 15], detail: 22, folia: true }),
-
-    // Cranial Nerves I - XII (12 paired roots)
-    M_cn1_olfactory: mergeClean([
-      createMniTube([[-7, 12, -16], [-7, 32, -18], [-7, 50, -17]], (t) => (t > 0.8 ? 3.2 : 1.4), 16, 8),
-      createMniTube([[7, 12, -16], [7, 32, -18], [7, 50, -17]], (t) => (t > 0.8 ? 3.2 : 1.4), 16, 8),
+  return {
+    ...takeDerived([
+      'M_mb_tegmentum',
+      'L_mb_peduncle',
+      'R_mb_peduncle',
+      'L_mb_sup_colliculus',
+      'R_mb_sup_colliculus',
+      'L_mb_inf_colliculus',
+      'R_mb_inf_colliculus',
+      'L_mb_substantia_nigra',
+      'R_mb_substantia_nigra',
+      'L_mb_red_nucleus',
+      'R_mb_red_nucleus',
+      'M_mb_pag',
+      'M_bs_pons_ventral',
+      'M_bs_pons_tegmentum',
+      'M_bs_medulla_pyramids',
+      'M_bs_medulla_dorsal',
+      'L_cerebellum',
+      'R_cerebellum',
+      'M_cerebellum_vermis',
+      'M_cn2_optic',
     ]),
-    M_cn2_optic: mergeClean([
-      createMniTube([[-16, -20, -6], [-8, -6, -11], [0, 3, -13], [-12, 18, -14]], () => 2.1, 18, 10),
-      createMniTube([[16, -20, -6], [8, -6, -11], [0, 3, -13], [12, 18, -14]], () => 2.1, 18, 10),
-    ]),
-    M_cn3_oculomotor: mergeClean([
-      createMniTube([[-2.5, -17, -14], [-5.5, -8, -13], [-9, 4, -12]], () => 1.5, 14, 8),
-      createMniTube([[2.5, -17, -14], [5.5, -8, -13], [9, 4, -12]], () => 1.5, 14, 8),
-    ]),
-    M_cn4_trochlear: mergeClean([
-      createMniTube([[-3, -34, -15], [-12, -26, -16], [-11, -10, -15]], () => 1.0, 16, 8),
-      createMniTube([[3, -34, -15], [12, -26, -16], [11, -10, -15]], () => 1.0, 16, 8),
-    ]),
-    M_cn5_trigeminal: mergeClean([
-      createMniTube([[-14, -24, -27], [-20, -16, -26], [-24, -8, -25]], () => 2.5, 14, 10),
-      createMniTube([[14, -24, -27], [20, -16, -26], [24, -8, -25]], () => 2.5, 14, 10),
-    ]),
-    M_cn6_abducens: mergeClean([
-      createMniTube([[-4, -26, -38], [-6, -18, -36], [-8, -10, -33]], () => 1.2, 12, 8),
-      createMniTube([[4, -26, -38], [6, -18, -36], [8, -10, -33]], () => 1.2, 12, 8),
-    ]),
-    M_cn7_facial: mergeClean([
-      createMniTube([[-11, -30, -38], [-19, -27, -37], [-25, -24, -36]], () => 1.3, 12, 8),
-      createMniTube([[11, -30, -38], [19, -27, -37], [25, -24, -36]], () => 1.3, 12, 8),
-    ]),
-    M_cn8_vestibulocochlear: mergeClean([
-      createMniTube([[-13, -32, -39], [-21, -29, -38], [-27, -26, -37]], () => 1.5, 12, 8),
-      createMniTube([[13, -32, -39], [21, -29, -38], [27, -26, -37]], () => 1.5, 12, 8),
-    ]),
-    M_cn9_glossopharyngeal: mergeClean([
-      createMniTube([[-9, -33, -44], [-17, -31, -44], [-22, -29, -45]], () => 1.2, 10, 8),
-      createMniTube([[9, -33, -44], [17, -31, -44], [22, -29, -45]], () => 1.2, 10, 8),
-    ]),
-    M_cn10_vagus: mergeClean([
-      createMniTube([[-9, -34, -48], [-17, -32, -49], [-23, -30, -51]], () => 1.4, 12, 8),
-      createMniTube([[9, -34, -48], [17, -32, -49], [23, -30, -51]], () => 1.4, 12, 8),
-    ]),
-    M_cn11_accessory: mergeClean([
-      createMniTube([[-8, -36, -61], [-12, -35, -54], [-19, -33, -52]], () => 1.1, 14, 8),
-      createMniTube([[8, -36, -61], [12, -35, -54], [19, -33, -52]], () => 1.1, 14, 8),
-    ]),
-    M_cn12_hypoglossal: mergeClean([
-      createMniTube([[-4, -29, -48], [-10, -24, -49], [-15, -19, -50]], () => 1.2, 12, 8),
-      createMniTube([[4, -29, -48], [10, -24, -49], [15, -19, -50]], () => 1.2, 12, 8),
-    ]),
+    // Schematic roots. Exit levels follow the MNI152 brainstem: pons z -21 to -49, medulla below.
+    M_cn1_olfactory: mergeClean(
+      mirrored([[9, 14, -21], [7, 30, -27], [6, 46, -29]]).map((side) =>
+        createMniTube(inCistern(1.6)(side), (t) => (t > 0.8 ? 2.4 : 1.2), 24, 10),
+      ),
+    ),
+    M_cn3_oculomotor: nerve([[3, -15, -19], [6, -8, -21], [11, 2, -22]], 1.1),
+    M_cn4_trochlear: nerve([[4, -38, -17], [15, -31, -19], [18, -20, -20], [14, -5, -22]], 0.6),
+    M_cn5_trigeminal: nerve([[18, -25, -33], [20, -18, -34], [21, -12, -34], [22, -6, -34]], 1.8),
+    M_cn6_abducens: nerve([[4, -22, -48], [6, -14, -44], [9, -7, -35]], 0.8),
+    M_cn7_facial: nerve([[12, -33, -48], [19, -30, -46], [26, -28, -43]], 1.0),
+    M_cn8_vestibulocochlear: nerve([[14, -36, -49], [21, -33, -47], [28, -30, -44]], 1.2),
+    M_cn9_glossopharyngeal: nerve([[10, -39, -52], [17, -36, -52], [23, -33, -53]], 0.8),
+    M_cn10_vagus: nerve([[10, -40, -55], [17, -37, -55], [23, -34, -56]], 1.0),
+    M_cn11_accessory: nerve([[8, -43, -68], [13, -41, -63], [22, -36, -58]], 0.8),
+    M_cn12_hypoglossal: nerve([[6, -34, -56], [11, -31, -58], [17, -28, -60]], 0.8),
   };
-
-  return meshes;
 }
 
 // ============================================================================
@@ -460,167 +457,166 @@ function buildDeepNucleiPack(): Record<string, THREE.BufferGeometry> {
   const labelsR = aseg.slice(10242 + nL + 10242);
 
   const realLeft = extractGiftiParcels({
-    positionsMni: sctxL.positions,
+    positionsMni305: sctxL.positions,
     indices: sctxL.indices,
     labels: labelsL,
     labelToMeshNode: (id) => ENIGMA_SCTX_LEFT_MAP[id] ?? null,
   });
 
   const realRight = extractGiftiParcels({
-    positionsMni: sctxR.positions,
+    positionsMni305: sctxR.positions,
     indices: sctxR.indices,
     labels: labelsR,
     labelToMeshNode: (id) => ENIGMA_SCTX_RIGHT_MAP[id] ?? null,
   });
 
-  // 8 midline & companion deep diencephalic / limbic / ventricular structures co-registered in MNI mm
+  const thalamic = ['av', 'va', 'vla', 'vlp', 'vpl', 'pulvinar', 'lgn', 'mgn', 'cm', 'md', 'habenula', 'mtt'];
   const midlineDeep: Record<string, THREE.BufferGeometry> = {
-    M_deep_hypothalamus: createMniEllipsoid({ centerMm: [0, -3, -9], radiusMm: [6.5, 7.5, 6.0], detail: 18 }),
-    M_deep_pituitary: mergeClean([
-      createMniTube([[0, -2, -13], [0, 1, -20], [0, 2, -24]], (t) => 1.8 - t * 0.4, 12, 10),
-      createMniEllipsoid({ centerMm: [0, 2.5, -26.5], radiusMm: [5.5, 4.2, 3.8], detail: 16 }),
+    ...takeDerived([
+      ...['L', 'R'].flatMap((h) => thalamic.map((n) => `${h}_thal_${n}`)),
+      'M_deep_hypothalamus',
+      'M_deep_pituitary',
+      'M_deep_subthalamic',
+      'M_deep_third_ventricle',
+      'M_deep_fourth_ventricle',
     ]),
-    M_deep_pineal: createMniEllipsoid({ centerMm: [0, -34, 1.5], radiusMm: [3.2, 4.2, 3.0], detail: 14 }),
+    M_deep_pineal: createMniEllipsoid({ centerMm: [0, -30, 2], radiusMm: [2.6, 3.8, 2.4], detail: 16 }),
     M_deep_mammillary: mergeClean([
-      createMniEllipsoid({ centerMm: [-3.2, -10.5, -13.5], radiusMm: [2.8, 2.8, 2.6], detail: 14 }),
-      createMniEllipsoid({ centerMm: [3.2, -10.5, -13.5], radiusMm: [2.8, 2.8, 2.6], detail: 14 }),
+      createMniEllipsoid({ centerMm: [-2.6, -9, -15], radiusMm: [2.3, 2.3, 2.2], detail: 14 }),
+      createMniEllipsoid({ centerMm: [2.6, -9, -15], radiusMm: [2.3, 2.3, 2.2], detail: 14 }),
     ]),
-    M_deep_subthalamic: mergeClean([
-      createMniEllipsoid({ centerMm: [-11.0, -14.5, -5.5], radiusMm: [4.2, 3.2, 2.4], detail: 14 }),
-      createMniEllipsoid({ centerMm: [11.0, -14.5, -5.5], radiusMm: [4.2, 3.2, 2.4], detail: 14 }),
-    ]),
-    M_deep_fornix: mergeClean([
-      createMniTube([[-19, -31, -6], [-11, -29, 10], [-3, -15, 17], [-2.5, 0, 8], [-3.2, -10, -12]], (t) => (t > 0.25 && t < 0.7 ? 2.6 : 1.9), 26, 10),
-      createMniTube([[19, -31, -6], [11, -29, 10], [3, -15, 17], [2.5, 0, 8], [3.2, -10, -12]], (t) => (t > 0.25 && t < 0.7 ? 2.6 : 1.9), 26, 10),
-    ]),
-    M_deep_third_ventricle: createMniEllipsoid({ centerMm: [0, -15, 2], radiusMm: [2.2, 11.5, 8.5], detail: 16 }),
-    M_deep_fourth_ventricle: createMniTube([[0, -25, -3], [0, -31, -13], [0, -39, -29], [0, -40, -43]], (t) => (t > 0.48 && t < 0.85 ? 5.8 : 1.6), 20, 10),
+    // Fimbria on the hippocampus, crus, body under the callosum, column behind the anterior commissure, mammillary body
+    M_deep_fornix: mergeClean(
+      mirrored([[27, -33, -4], [20, -37, 5], [8, -33, 13], [2.4, -16, 18], [1.8, -3, 14], [1.8, 1, 3], [2.2, -4, -8], [2.6, -8.5, -14]]).map(
+        (side) => createMniTube(side, (t) => (t > 0.3 && t < 0.7 ? 2.0 : 1.5), 40, 10),
+      ),
+    ),
   };
 
-  return { ...realLeft, ...realRight, ...midlineDeep };
+  const lighter = (parts: Record<string, THREE.BufferGeometry>) =>
+    Object.fromEntries(Object.entries(parts).map(([k, g]) => [k, decimate(g, 0.42)]));
+  return { ...lighter(realLeft), ...lighter(realRight), ...midlineDeep };
+}
+
+/** Quadric simplification that keeps the vertex normals computed on the full surface. */
+function decimate(geo: THREE.BufferGeometry, ratio: number): THREE.BufferGeometry {
+  const pos = geo.attributes.position.array as Float32Array;
+  const source = new Uint32Array(geo.index!.array);
+  const target = Math.floor((source.length * ratio) / 3) * 3;
+  const [kept] = MeshoptSimplifier.simplify(source, pos, 3, target, 0.008);
+  const remap = new Map<number, number>();
+  const index = Array.from(kept, (v) => {
+    if (!remap.has(v)) remap.set(v, remap.size);
+    return remap.get(v)!;
+  });
+  const out = new THREE.BufferGeometry();
+  for (const name of ['position', 'normal', 'color']) {
+    const src = geo.attributes[name].array;
+    const dst = new Float32Array(remap.size * 3);
+    for (const [from, to] of remap) for (let k = 0; k < 3; k++) dst[to * 3 + k] = src[from * 3 + k];
+    out.setAttribute(name, new THREE.BufferAttribute(dst, 3));
+  }
+  out.setIndex(index);
+  return out;
 }
 
 // ============================================================================
-// PACK 4: WHITE MATTER TRACTS (16 SCHEMATIC STRUCTURES IN approx. MNI mm)
+// PACK 4: WHITE MATTER TRACTS (5 FROM THE MNI152 TEMPLATE, 11 SCHEMATIC)
 // ============================================================================
 
 function buildWhiteMatterPack(): Record<string, THREE.BufferGeometry> {
-  const buildCallosumPart = (yPts: [number, number][]) =>
-    mergeClean(
-      [-14, -7, 0, 7, 14].map((x) =>
-        createMniTube(
-          yPts.map(([y, z]) => [x, y, z + (1 - Math.abs(x) / 18) * 1.5] as [number, number, number]),
-          () => 4.4,
-          16,
-          10,
-        ),
-      ),
-    );
-
   const meshes: Record<string, THREE.BufferGeometry> = {
-    M_wm_cc_genu: buildCallosumPart([[14, 14], [25, 16], [28, 22], [18, 26]]),
-    M_wm_cc_body: buildCallosumPart([[18, 26], [2, 28], [-15, 27], [-30, 24]]),
-    M_wm_cc_splenium: buildCallosumPart([[-30, 24], [-40, 20], [-45, 14], [-38, 11]]),
-    M_wm_anterior_commissure: createMniTube([[-28, -4, -12], [-14, 2, -5], [0, 3, -3], [14, 2, -5], [28, -4, -12]], () => 2.2, 24, 10),
-  };
-
-  for (const h of [-1, 1] as const) {
-    const P = h === -1 ? 'L' : 'R';
-    meshes[`${P}_wm_internal_capsule`] = createMniEllipsoid({
-      centerMm: [h * 20, -8, 6],
-      radiusMm: [4.2, 16, 13],
-      rotation: [0, 0, h * 0.22],
-      detail: 18,
-    });
-    meshes[`${P}_wm_corticospinal`] = mergeClean([
-      createMniTube([[h * 34, -16, 56], [h * 25, -15, 32], [h * 20, -16, 6], [h * 11, -18, -12], [h * 5, -27, -30], [h * 3, -32, -54]], (t) => 3.2 - t * 1.1, 28, 10),
-      createMniTube([[h * 20, -20, 62], [h * 19, -18, 34], [h * 18, -17, 6], [h * 10, -19, -12]], (t) => 2.8 - t * 0.8, 22, 8),
-    ]);
-    meshes[`${P}_wm_arcuate`] = createMniTube(
-      [[h * 45, 18, 12], [h * 44, -8, 28], [h * 45, -36, 26], [h * 48, -46, 6], [h * 46, -26, -8]],
-      () => 3.4,
-      26,
-      10,
-    );
-    meshes[`${P}_wm_optic_radiation`] = mergeClean([
-      createMniTube([[h * 21, -24, -4], [h * 34, -18, -12], [h * 35, -45, -8], [h * 22, -72, 2], [h * 11, -84, 5]], () => 2.6, 24, 8),
-      createMniTube([[h * 21, -24, -4], [h * 32, -40, 8], [h * 20, -70, 8], [h * 11, -84, 6]], () => 2.4, 22, 8),
-    ]);
-    meshes[`${P}_wm_cingulum`] = createMniTube(
-      [[h * 7, 34, 8], [h * 7, 24, 30], [h * 8, -12, 34], [h * 9, -46, 22], [h * 20, -38, -14], [h * 22, -16, -24]],
-      () => 2.6,
-      28,
-      10,
-    );
-    meshes[`${P}_wm_uncinate`] = createMniTube(
-      [[h * 22, 30, -14], [h * 28, 14, -14], [h * 32, 4, -22], [h * 30, 8, -32]],
-      () => 2.5,
-      18,
-      8,
-    );
-  }
-
-  return meshes;
-}
-
-// ============================================================================
-// PACK 5: CEREBRAL VASCULATURE (16 CIRCLE OF WILLIS & VENOUS SINUSES)
-// ============================================================================
-
-function buildVasculaturePack(): Record<string, THREE.BufferGeometry> {
-  const meshes: Record<string, THREE.BufferGeometry> = {
-    M_vasc_vertebral: mergeClean([
-      createMniTube([[-9, -30, -64], [-6, -26, -48], [0, -21, -38]], () => 1.7, 16, 8),
-      createMniTube([[9, -30, -64], [6, -26, -48], [0, -21, -38]], () => 1.7, 16, 8),
+    ...takeDerived([
+      'M_wm_cc_genu',
+      'M_wm_cc_body',
+      'M_wm_cc_splenium',
+      'L_wm_internal_capsule',
+      'R_wm_internal_capsule',
     ]),
-    M_vasc_basilar: createMniTube([[0, -21, -38], [0, -15, -26], [0, -16, -14]], () => 2.2, 16, 10),
-    M_vasc_acomm: createMniTube([[-4, 10, -10], [0, 11, -10], [4, 10, -10]], () => 1.2, 8, 8),
-    M_vasc_sup_sagittal_sinus: createMniTube(
-      [[0, 62, 12], [0, 48, 48], [0, 12, 74], [0, -34, 75], [0, -76, 48], [0, -94, 4]],
-      (t) => 2.2 + t * 2.4,
-      32,
+    M_wm_anterior_commissure: createMniTube(
+      [[-28, -5, -11], [-15, 1, -7], [0, 2, -4], [15, 1, -7], [28, -5, -11]],
+      () => 1.9,
+      28,
       10,
     ),
   };
 
-  for (const h of [-1, 1] as const) {
-    const P = h === -1 ? 'L' : 'R';
-    meshes[`${P}_vasc_ica`] = createMniTube(
-      [[h * 14, -2, -32], [h * 13, 0, -20], [h * 12, 0, -12]],
-      () => 2.2,
-      14,
-      10,
-    );
-    meshes[`${P}_vasc_aca`] = createMniTube(
-      [[h * 12, 0, -12], [h * 4, 10, -10], [h * 3, 30, 14], [h * 3, 24, 34], [h * 3, -12, 34], [h * 3, -44, 24]],
-      (t) => 1.6 * (1 - 0.3 * t),
-      26,
-      8,
+  for (const [h, P] of [[0, 'L'], [1, 'R']] as const) {
+    const tube = (points: Vec3[], radius: (t: number) => number) =>
+      createMniTube(inWhiteMatter(mirrored(points)[h]), radius, 36, 10);
+    // Hand area and leg area converge in the posterior limb, then crus, basis pontis and pyramid
+    meshes[`${P}_wm_corticospinal`] = mergeClean([
+      tube([[35, -22, 54], [27, -20, 34], [24, -18, 12], [16, -17, -10], [8, -22, -30], [4, -30, -46], [3, -37, -62]], (t) => 2.8 - t * 1.0),
+      tube([[8, -30, 64], [20, -25, 42], [25, -22, 14], [17, -19, -9]], (t) => 2.3 - t * 0.6),
+    ]);
+    meshes[`${P}_wm_arcuate`] = tube([[45, 14, 14], [40, -6, 27], [38, -34, 27], [44, -46, 10], [50, -34, -6]], () => 2.8);
+    meshes[`${P}_wm_optic_radiation`] = mergeClean([
+      tube([[25, -26, -4], [35, -14, -14], [39, -32, -8], [31, -62, 0], [14, -84, 0]], () => 2.2),
+      tube([[25, -26, -3], [33, -40, 8], [27, -66, 12], [14, -84, 6]], () => 2.2),
+    ]);
+    meshes[`${P}_wm_cingulum`] = tube([[7, 32, 2], [9, 30, 22], [10, 0, 35], [10, -36, 32], [14, -50, 10], [22, -36, -12], [24, -18, -22]], () => 2.1);
+    meshes[`${P}_wm_uncinate`] = tube([[18, 34, -10], [27, 16, -9], [35, 2, -14], [35, 4, -28]], () => 2.1);
+  }
+  return meshes;
+}
+
+// ============================================================================
+// PACK 5: CEREBRAL VASCULATURE (16 SCHEMATIC ARTERIES & VENOUS SINUSES)
+// ============================================================================
+
+function buildVasculaturePack(): Record<string, THREE.BufferGeometry> {
+  const vessel = (points: Vec3[], mm: number, radius: (t: number) => number = () => mm, segments = 32) =>
+    createMniTube(inCistern(mm * 0.8)(points), radius, segments, 10);
+
+  // Shared junctions, so neighbouring vessels meet: basilar tip, carotid terminus, PCA P1/P2, A1/A2
+  const BASILAR_TIP: Vec3 = [0, -12, -18];
+  const VERTEBROBASILAR: Vec3 = [0, -20, -50];
+  const CAROTID_T: Vec3 = [15, 2, -18];
+  const A1_A2: Vec3 = [3, 13, -19];
+  const P1_P2: Vec3 = [13, -13, -17];
+  const CONFLUENCE: Vec3 = [0, -100, -8];
+
+  const meshes: Record<string, THREE.BufferGeometry> = {
+    M_vasc_vertebral: mergeClean(
+      mirrored([[11, -36, -68], [8, -29, -59], VERTEBROBASILAR]).map((side) => vessel(side, 1.6)),
+    ),
+    M_vasc_basilar: vessel([VERTEBROBASILAR, [0, -13, -40], [0, -10, -28], BASILAR_TIP], 1.8),
+    M_vasc_acomm: createMniTube([[-3, 13, -19], [0, 13.6, -19], [3, 13, -19]], () => 1.0, 8, 8),
+    M_vasc_sup_sagittal_sinus: vessel(
+      [[0, 70, 10], [0, 56, 46], [0, 12, 74], [0, -36, 80], [0, -82, 50], [0, -104, 14], CONFLUENCE],
+      3.2,
+      (t) => 1.8 + t * 2.0,
+      48,
+    ),
+  };
+
+  for (const [h, P] of [[0, 'L'], [1, 'R']] as const) {
+    const m = (points: Vec3[]) => mirrored(points)[h];
+    meshes[`${P}_vasc_ica`] = vessel(m([[22, -18, -46], [14, -8, -34], [13, 4, -28], CAROTID_T]), 2.0);
+    meshes[`${P}_vasc_aca`] = vessel(
+      m([CAROTID_T, [8, 9, -19], A1_A2, [2, 30, -8], [2, 40, 12], [2, 26, 30], [2, -10, 36], [2, -42, 30]]),
+      1.3,
+      (t) => 1.4 * (1 - 0.3 * t),
+      48,
     );
     meshes[`${P}_vasc_mca`] = mergeClean([
-      createMniTube([[h * 12, 0, -12], [h * 28, 2, -10], [h * 42, 4, -2], [h * 52, -14, 14], [h * 50, -38, 24]], (t) => 1.9 * (1 - 0.35 * t), 24, 8),
-      createMniTube([[h * 42, 4, -2], [h * 48, 16, 18], [h * 44, 8, 38]], (t) => 1.3 * (1 - 0.25 * t), 16, 8),
+      vessel(m([CAROTID_T, [28, 4, -18], [41, 2, -12], [46, -14, 6], [52, -32, 16], [58, -46, 24]]), 1.5, (t) => 1.7 * (1 - 0.35 * t), 40),
+      vessel(m([[41, 2, -12], [44, 16, 2], [54, 12, 16], [56, 4, 32]]), 1.2, (t) => 1.3 * (1 - 0.25 * t), 28),
     ]);
-    meshes[`${P}_vasc_pcomm`] = createMniTube(
-      [[h * 12, 0, -12], [h * 10, -8, -13], [h * 8, -15, -14]],
-      () => 1.1,
-      12,
-      8,
+    meshes[`${P}_vasc_pcomm`] = vessel(m([CAROTID_T, [13, -5, -19], P1_P2]), 0.9);
+    meshes[`${P}_vasc_pca`] = vessel(
+      m([BASILAR_TIP, P1_P2, [21, -22, -13], [17, -38, -6], [14, -60, 2], [10, -86, 6]]),
+      1.3,
+      (t) => 1.5 * (1 - 0.3 * t),
+      40,
     );
-    meshes[`${P}_vasc_pca`] = createMniTube(
-      [[0, -16, -14], [h * 11, -18, -14], [h * 18, -32, -11], [h * 16, -58, -4], [h * 12, -80, 4]],
-      (t) => 1.6 * (1 - 0.3 * t),
-      24,
-      8,
-    );
-    meshes[`${P}_vasc_transverse_sinus`] = createMniTube(
-      [[0, -94, 4], [h * 28, -86, -4], [h * 46, -66, -12], [h * 42, -48, -28], [h * 36, -38, -44]],
-      () => 3.0,
-      20,
-      10,
+    meshes[`${P}_vasc_transverse_sinus`] = vessel(
+      m([CONFLUENCE, [24, -96, -16], [48, -76, -24], [58, -52, -28], [48, -42, -44], [32, -40, -52]]),
+      2.6,
+      () => 2.8,
+      40,
     );
   }
-
   return meshes;
 }
 
@@ -661,7 +657,6 @@ async function exportPackGlb(
   isOverlay: boolean,
   meshes: Record<string, THREE.BufferGeometry>,
   focusOut: Record<string, CameraFocusPreset>,
-  simplifyRatio?: number,
 ): Promise<PackManifestEntry> {
   const doc = new Document();
   const buffer = doc.createBuffer();
@@ -724,18 +719,7 @@ async function exportPackGlb(
     scene.addChild(node);
   }
 
-  // Optional Meshopt simplification for dense subcortical neuroimaging meshes
-  if (simplifyRatio && simplifyRatio < 1.0) {
-    await doc.transform(
-      simplify({
-        simplifier: MeshoptSimplifier,
-        ratio: simplifyRatio,
-        error: 0.008,
-      }),
-    );
-  }
-
-  // Count triangles after optional simplification
+  // Count triangles
   let totalTriangles = 0;
   for (const mesh of doc.getRoot().listMeshes()) {
     for (const prim of mesh.listPrimitives()) {
@@ -801,7 +785,6 @@ async function main() {
       false,
       buildDeepNucleiPack(),
       focusMap,
-      0.42, // Keep real ENIGMA subcortical surfaces silky smooth at mobile polygon budget
     ),
     await exportPackGlb('white_matter', 'White Matter Tracts', 'deep', true, buildWhiteMatterPack(), focusMap),
     await exportPackGlb('vasculature', 'Cerebral Vasculature', 'deep', true, buildVasculaturePack(), focusMap),
@@ -811,7 +794,7 @@ async function main() {
     schemaVersion: '2.0.0',
     coordinateSpace: 'MNI152_RAS_NORMALIZED',
     coordinateSpaceNote:
-      'Mixed atlas space: fsaverage5 cortical surface uses MNI305 (GIFTI NIFTI_XFORM_TALAIRACH); ENIGMA sctx template surfaces omit an explicit transform header; 71 schematic shapes are placed in approximate MNI mm. Mapped via mniMmToScene (+X patient Left, +Y Superior, +Z Anterior; 1 unit = 100 mm).',
+      'All structures share MNI152 (2009 nonlinear asymmetric) millimetres. fsaverage5 cortex and ENIGMA subcortical surfaces are moved from MNI305 with the FreeSurfer affine; THOMAS, ATAG and CerebrA labels are native to MNI152; schematic vessels, nerves and tracts are placed by hand and fitted to the template. Mapped via mniMmToScene (+X patient Left, +Y Superior, +Z Anterior; 1 unit = 100 mm).',
     generatedAt: new Date().toISOString(),
     packs,
   };
@@ -825,8 +808,47 @@ async function main() {
   const version = hash.digest('hex').slice(0, 12);
   fs.writeFileSync(VERSION_OUT, `${JSON.stringify({ version }, null, 2)}\n`);
 
+  // Where every shape came from, shown in the inspector
+  for (const p of packs) {
+    for (const node of p.meshNodes) {
+      if (provenance[node]) continue;
+      if (p.id === 'cortex') {
+        provenance[node] = { kind: 'atlas', note: 'fsaverage5 pial surface, Desikan-Killiany parcel (Desikan et al. 2006)' };
+      } else if (p.id === 'deep_nuclei' && !node.startsWith('M_')) {
+        provenance[node] = { kind: 'atlas', note: 'ENIGMA Toolbox subcortical surface (Larivi\u00e8re et al. 2021)' };
+      } else {
+        provenance[node] = { kind: 'schematic', note: '' };
+      }
+    }
+  }
+  const byName = <T,>(o: Record<string, T>) =>
+    Object.fromEntries(Object.entries(o).sort(([a], [b]) => (a < b ? -1 : 1)));
+  fs.writeFileSync(SOURCE_OUT, `${JSON.stringify(byName(provenance), null, 1)}\n`);
+
+  const shipped = await loadPackMeshes(OUT_DIR);
+
+  // Exact extents, so the slice panel can list everything a plane cuts, then volume over the longest
+  // side: a mean cross-section that orders the cut faces
+  const bounds: Record<string, number[]> = {};
+  for (const m of shipped) {
+    const lo = [Infinity, Infinity, Infinity];
+    const hi = [-Infinity, -Infinity, -Infinity];
+    for (let i = 0; i < m.tris.length; i++) {
+      lo[i % 3] = Math.min(lo[i % 3], m.tris[i]);
+      hi[i % 3] = Math.max(hi[i % 3], m.tris[i]);
+    }
+    let volume = 0;
+    for (let i = 0; i < m.tris.length; i += 9) {
+      const [a, b, c] = [0, 3, 6].map((o) => new THREE.Vector3().fromArray(m.tris, i + o));
+      volume += a.dot(b.cross(c)) / 6;
+    }
+    const thickness = Math.abs(volume) / Math.max(...hi.map((v, k) => v - lo[k]));
+    bounds[m.name] = [...[...lo, ...hi].map((v) => Number(v.toFixed(4))), Number(thickness.toFixed(6))];
+  }
+  fs.writeFileSync(BOUNDS_OUT, `${JSON.stringify(byName(bounds))}\n`);
+
   // Structures that other anatomy blocks from their own focus camera (ghosted around in quizzes)
-  const occluded = findOccludedTargets(await loadPackMeshes(OUT_DIR), focusMap);
+  const occluded = findOccludedTargets(shipped, focusMap);
   fs.writeFileSync(OCCLUDED_OUT, `${JSON.stringify(occluded, null, 2)}\n`);
   console.log(`Model version ${version}; ${occluded.length} quiz targets need ghosted surroundings`);
 

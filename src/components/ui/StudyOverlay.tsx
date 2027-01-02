@@ -21,7 +21,7 @@ import {
 } from '../../data/atlasCatalog';
 import { createInitialCard, formatIntervalPreview } from '../../lib/fsrs';
 import { evaluateAnatomyAnswer, generateSmartDistractors } from '../../lib/fuzzyMatch';
-import { SCHEMATIC_NOTE, isSchematic } from '../../data/geometrySource';
+import { GEOMETRY_LABELS, geometryKind, geometryNote } from '../../data/geometrySource';
 import {
   MASTERY_STREAK,
   formatSafeStudyHint,
@@ -163,8 +163,12 @@ export function StudyOverlay() {
     setStudyFeedback({
       correct: result.isCorrect,
       message: result.isCorrect
-        ? `Correct! Matched "${result.matchedLabel}" (${Math.round(result.similarity * 100)}%).`
-        : `Expected ${target.name}.`,
+        ? `Correct! ${target.name}.`
+        : result.reason === 'too_general'
+          ? `Too general: that name covers several structures. This is ${target.name}.`
+          : result.reason === 'wrong_side'
+            ? `Right structure, wrong side. This is ${target.name}.`
+            : `Expected ${target.name}.`,
     });
     await rateCurrentStudyCard(result.isCorrect ? 3 : 1);
   };
@@ -473,9 +477,10 @@ export function StudyOverlay() {
           </div>
         )}
 
-        {!questionOpen && isSchematic(target) && (
+        {!questionOpen && geometryKind(target) !== 'atlas' && (
           <p className="schematic-note">
-            <span className="schematic-tag">Schematic</span> {SCHEMATIC_NOTE}
+            <span className="schematic-tag">{GEOMETRY_LABELS[geometryKind(target)]}</span>{' '}
+            {geometryNote(target)}
           </p>
         )}
 

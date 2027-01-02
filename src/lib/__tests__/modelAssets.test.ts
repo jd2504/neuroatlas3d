@@ -3,7 +3,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import * as THREE from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { mniMmToScene } from '../../../assets-pipeline/gifti';
+import { loadDistanceFields } from '../../../assets-pipeline/derived';
+import { mni305ToMni152, mniMmToScene } from '../../../assets-pipeline/gifti';
 import {
   type CheckMesh,
   MIN_VISIBLE_FRACTION,
@@ -18,7 +19,7 @@ import { ORIENTATION_PRESETS } from '../../store/useAtlasStore';
 import { migrateMirroredView } from '../bookmarksDb';
 import { raycastVisiblePart } from '../clippedRaycast';
 import { CURATED_VIEWS } from '../../data/curatedViews';
-import { findStructuresNearSlice } from '../sliceUtils';
+import { CAP_ORDER, findStructuresNearSlice, getCapPose } from '../sliceUtils';
 import { needsGhostedSurroundings } from '../studyLogic';
 
 const MODEL_DIR = path.resolve(process.cwd(), 'public/models');
@@ -83,7 +84,7 @@ describe('Model surfaces', () => {
   it('has outward-facing surfaces on every closed structure', () => {
     // Cortical parcels are open patches of one surface, so each hemisphere is checked as a whole
     const closed = meshes.filter((m) => m.pack !== 'cortex');
-    expect(closed).toHaveLength(87);
+    expect(closed).toHaveLength(111);
     expect(closed.filter((m) => signedVolume(m) <= 0).map((m) => m.name)).toEqual([]);
     for (const side of ['L_', 'R_']) {
       const parts = meshes.filter((m) => m.pack === 'cortex' && m.name.startsWith(side));
@@ -124,6 +125,101 @@ describe('Model surfaces', () => {
       expect(needsGhostedSurroundings(id)).toBe(true);
     }
   }, 30_000);
+});
+
+describe('Anatomical placement in MNI152', () => {
+  const toMm = (t: ArrayLike<number>, i: number): [number, number, number] => [
+    -t[i] * 100,
+    t[i + 2] * 100 - 18,
+    t[i + 1] * 100 + 10,
+  ];
+  const share = (m: CheckMesh, test: (p: [number, number, number]) => boolean) => {
+    let hit = 0;
+    for (let i = 0; i < m.tris.length; i += 9) if (test(toMm(m.tris, i))) hit += 1;
+    return hit / (m.tris.length / 9);
+  };
+
+  it('matches the worked example for the FreeSurfer MNI305 to MNI152 transform', () => {
+    const [x, y, z] = mni305ToMni152(10, -20, 35);
+    expect(x).toBeCloseTo(10.695, 1);
+    expect(y).toBeCloseTo(-18.409, 1);
+    expect(z).toBeCloseTo(36.137, 1);
+  });
+
+  it('keeps vessels and nerves out of brain tissue and tracts in white matter', () => {
+    const distance = loadDistanceFields();
+    const bad: string[] = [];
+    for (const m of meshes) {
+      const outside = m.name.includes('_vasc_') || (m.name.includes('_cn') && m.name !== 'M_cn2_optic');
+      const tract = /_wm_(corticospinal|arcuate|optic_radiation|cingulum|uncinate)/.test(m.name);
+      // the trigeminal root is counted from its attachment inside the pons, hence the 30% allowance
+      if (outside && share(m, (p) => distance('tissue', p) < -1) > 0.3) bad.push(m.name);
+      if (tract && share(m, (p) => distance('white', p) < 1) < 0.8) bad.push(m.name);
+    }
+    expect(bad).toEqual([]);
+  });
+
+  it('places nuclei at their atlas or published MNI coordinates', () => {
+    const at: Record<string, [number, number, number]> = {
+      L_mb_red_nucleus: [-4.2, -18.3, -8.2],
+      R_mb_red_nucleus: [5.5, -18, -8.2],
+      L_thal_lgn: [-23.6, -25.3, -5.8],
+      R_thal_md: [5.9, -16.6, 7],
+      M_wm_anterior_commissure: [0, -1.5, -7.5],
+    };
+    for (const [id, mm] of Object.entries(at)) {
+      const [x, y, z] = toMm(mesh(id).center, 0);
+      expect(Math.hypot(x - mm[0], y - mm[1], z - mm[2]), id).toBeLessThan(3);
+    }
+  });
+});
+
+describe('Cut faces and quiz ghosting', () => {
+  it('ghosts left and right twins alike, including every thalamic nucleus', () => {
+    for (const s of ATLAS_STRUCTURES) {
+      const twin = s.id.replace(/^[LR]_/, (side) => (side === 'L_' ? 'R_' : 'L_'));
+      expect(needsGhostedSurroundings(s.id), s.id).toBe(needsGhostedSurroundings(twin));
+      if (s.system === 'thalamic_nuclei') expect(needsGhostedSurroundings(s.id), s.id).toBe(true);
+    }
+  });
+
+  it('paints tracts and nuclei on top of the structures they run through', () => {
+    const over = (inner: string, outer: string) =>
+      expect(CAP_ORDER[inner], `${inner} over ${outer}`).toBeGreaterThan(CAP_ORDER[outer]);
+    for (const outer of ['M_bs_pons_ventral', 'M_bs_medulla_pyramids', 'L_mb_peduncle', 'L_wm_internal_capsule']) {
+      over('L_wm_corticospinal', outer);
+    }
+    over('L_mb_red_nucleus', 'M_mb_tegmentum');
+    for (const s of ATLAS_STRUCTURES.filter((x) => x.id.startsWith('L_thal_'))) over(s.id, 'L_deep_thalamus');
+  });
+
+  it('covers the whole cut with a face no larger than the structure needs', () => {
+    for (const [axis, k] of [['sagittal', 0], ['axial', 1], ['coronal', 2]] as const) {
+      const pons = mesh('M_bs_pons_ventral');
+      const lo = [Infinity, Infinity, Infinity];
+      const hi = [-Infinity, -Infinity, -Infinity];
+      pons.tris.forEach((v, i) => {
+        lo[i % 3] = Math.min(lo[i % 3], v);
+        hi[i % 3] = Math.max(hi[i % 3], v);
+      });
+      const middle = (lo[k] + hi[k]) / 2;
+      const pose = getCapPose(pons.name, axis, axis === 'sagittal' ? -middle : middle)!;
+      const corner = (sx: number, sy: number) =>
+        new THREE.Vector3(sx * pose.scale[0], sy * pose.scale[1], 0)
+          .applyEuler(new THREE.Euler(...pose.rotation))
+          .add(new THREE.Vector3(...pose.position));
+      const box = new THREE.Box3().setFromPoints([corner(0.5, 0.5), corner(-0.5, -0.5)]);
+      for (let j = 0; j < 3; j++) {
+        if (j === k) {
+          expect(box.min.getComponent(j)).toBeCloseTo(middle, 5);
+          continue;
+        }
+        expect(box.min.getComponent(j)).toBeLessThan(lo[j]);
+        expect(box.max.getComponent(j)).toBeGreaterThan(hi[j]);
+        expect(box.max.getComponent(j) - hi[j]).toBeLessThan(0.02);
+      }
+    }
+  });
 });
 
 describe('Tapping a sliced model', () => {

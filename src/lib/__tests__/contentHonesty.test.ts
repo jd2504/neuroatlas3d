@@ -2,20 +2,31 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { ATLAS_STRUCTURES, STRUCTURE_BY_ID } from '../../data/atlasCatalog';
-import { isSchematic } from '../../data/geometrySource';
+import { geometryKind, geometryNote, isSchematic } from '../../data/geometrySource';
 import { formatSafeStudyHint, isVenousSinus } from '../studyLogic';
 import type { AtlasManifest } from '../../types/anatomy';
 
-describe('Schematic labels', () => {
-  it('marks the 71 hand-made shapes and leaves the 84 imaging-derived ones unmarked', () => {
-    const schematic = ATLAS_STRUCTURES.filter(isSchematic);
-    expect(schematic).toHaveLength(71);
-    expect(ATLAS_STRUCTURES).toHaveLength(155);
-    for (const id of ['L_cerebellum', 'M_cn10_vagus', 'M_deep_subthalamic', 'L_wm_arcuate']) {
+describe('Geometry source labels', () => {
+  it('says where all 179 shapes come from', () => {
+    const count = (kind: string) => ATLAS_STRUCTURES.filter((s) => geometryKind(s) === kind).length;
+    expect(ATLAS_STRUCTURES).toHaveLength(179);
+    expect({ atlas: count('atlas'), template: count('template'), schematic: count('schematic') }).toEqual({
+      atlas: 115,
+      template: 23,
+      schematic: 41,
+    });
+    for (const id of ['M_cn10_vagus', 'M_vasc_basilar', 'L_wm_arcuate', 'M_deep_pineal']) {
       expect(isSchematic(STRUCTURE_BY_ID[id])).toBe(true);
     }
-    for (const id of ['L_ctx_precentral', 'R_deep_hippocampus', 'L_deep_lateral_ventricle']) {
-      expect(isSchematic(STRUCTURE_BY_ID[id])).toBe(false);
+    for (const id of ['L_ctx_precentral', 'L_thal_lgn', 'L_cerebellum', 'R_mb_red_nucleus']) {
+      expect(geometryKind(STRUCTURE_BY_ID[id])).toBe('atlas');
+    }
+    expect(geometryNote(STRUCTURE_BY_ID.M_deep_subthalamic)).toContain('not been checked');
+  });
+
+  it('gives every atlas or template shape a source', () => {
+    for (const s of ATLAS_STRUCTURES.filter((x) => !isSchematic(x))) {
+      expect(geometryNote(s).length, s.id).toBeGreaterThan(30);
     }
   });
 });
@@ -51,7 +62,7 @@ describe('Corrected clinical content', () => {
     expect(isVenousSinus(STRUCTURE_BY_ID.L_ctx_precentral)).toBe(false);
   });
 
-  it('uses live OLS4-verified FMA IDs and rejects known-wrong legacy IDs across all 155 structures', () => {
+  it('uses live OLS4-verified FMA IDs and rejects known-wrong legacy IDs across all structures', () => {
     const staleWrongFmas = new Set([
       'FMA:50862', 'FMA:50872', 'FMA:50873', // wrong CN I, XI, XII
       'FMA:62397', 'FMA:62398', 'FMA:62401', 'FMA:62402', 'FMA:62405', 'FMA:62490', 'FMA:62655',
@@ -93,23 +104,21 @@ describe('Corrected clinical content', () => {
     expect(STRUCTURE_BY_ID.M_vasc_sup_sagittal_sinus.ontologyId).toBe('FMA:50767');
   });
 
-  it('provides verified StatPearls references for all 155 structures', () => {
+  it('provides references for all structures', () => {
     for (const s of ATLAS_STRUCTURES) {
       expect(s.references && s.references.length >= 1, `${s.id} missing references`).toBe(true);
       for (const ref of s.references ?? []) {
-        expect(ref, `${s.id} ref format`).toMatch(/StatPearls: .+\(NBK\d+\)/);
+        expect(ref, `${s.id} ref format`).toMatch(/StatPearls: .+\(NBK\d+\)|\d{4}, .+\d+:\d+/);
       }
     }
   });
 });
 
 describe('Manifest coordinate space clarity', () => {
-  it('documents mixed MNI305 (fsaverage5) and approximate MNI schematic placement', () => {
+  it('documents one shared MNI152 space', () => {
     const manifestPath = path.resolve(process.cwd(), 'public/models/manifest.json');
     const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8')) as AtlasManifest;
-    expect(manifest.coordinateSpaceNote).toBeDefined();
-    expect(manifest.coordinateSpaceNote).toContain('MNI305');
-    expect(manifest.coordinateSpaceNote).toContain('fsaverage5');
+    expect(manifest.coordinateSpaceNote).toContain('All structures share MNI152');
     expect(manifest.coordinateSpaceNote).toContain('schematic');
   });
 });

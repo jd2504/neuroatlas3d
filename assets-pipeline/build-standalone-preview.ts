@@ -142,7 +142,7 @@ async function main() {
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>NeuroAtlas 3D — 155-Structure Interactive Preview (84 Imaging + 71 Schematic)</title>
+  <title>NeuroAtlas 3D — 179-Structure Interactive Preview</title>
   <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
   <style>
     html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; }
@@ -178,7 +178,7 @@ async function main() {
       <div class="w-7 h-7 rounded-lg border border-[var(--border)] bg-[var(--background)] flex items-center justify-center text-xs font-bold text-[var(--primary)]">NA</div>
       <div class="leading-tight">
         <div class="text-sm font-semibold tracking-tight">NeuroAtlas 3D</div>
-        <div class="text-xs text-[var(--muted-foreground)] hidden sm:block">155 Structures · 84 fsaverage5/ENIGMA + 71 Schematic</div>
+        <div class="text-xs text-[var(--muted-foreground)] hidden sm:block">179 Structures · 41 Schematic</div>
       </div>
     </div>
 
@@ -210,7 +210,7 @@ async function main() {
       <canvas id="glCanvas"></canvas>
 
       <div id="loadingBanner" class="pointer-events-none absolute inset-0 flex items-center justify-center text-xs text-[var(--muted-foreground)]">
-        Decoding 155 3D meshes (84 from imaging data, 71 schematic)…
+        Decoding 179 3D meshes…
       </div>
 
       <div id="hoverHud" class="hidden pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full text-xs font-medium border border-[var(--border)] bg-[var(--card)] shadow"></div>
@@ -315,6 +315,7 @@ async function main() {
       brainstem_cerebellum: 'Brainstem & Cerebellum',
       cranial_nerves: 'Cranial Nerves (I–XII)',
       diencephalon: 'Diencephalon',
+      thalamic_nuclei: 'Thalamic Nuclei',
       basal_ganglia: 'Basal Ganglia',
       limbic: 'Limbic System',
       ventricles: 'Ventricles',
@@ -323,7 +324,7 @@ async function main() {
     };
     const OKABE_ITO = {
       cortex_lobe: '#56b4e9', brainstem_cerebellum: '#009e73', cranial_nerves: '#f0e442',
-      diencephalon: '#e69f00', basal_ganglia: '#0072b2', limbic: '#cc79a7',
+      diencephalon: '#e69f00', thalamic_nuclei: '#f5c26b', basal_ganglia: '#0072b2', limbic: '#cc79a7',
       ventricles: '#88d4f5', white_matter: '#e2e8f0', vasculature: '#d55e00',
     };
     const SYSTEM_OVERLAYS = [
@@ -332,6 +333,7 @@ async function main() {
       { id: 'ventricles', label: 'Ventricles', note: 'Lateral, 3rd & 4th' },
       { id: 'limbic', label: 'Limbic System', note: 'Hippocampus, Amygdala, Fornix' },
       { id: 'basal_ganglia', label: 'Basal Ganglia', note: 'Caudate, Putamen, Pallidum, STN' },
+      { id: 'thalamic_nuclei', label: 'Thalamic Nuclei', note: '12 per side (THOMAS atlas)' },
       { id: 'diencephalon', label: 'Diencephalon', note: 'Thalamus, Hypothalamus, Pituitary' },
       { id: 'cranial_nerves', label: 'Cranial Nerves (I–XII)', note: 'All 12 Cranial Nerves' },
       { id: 'brainstem_cerebellum', label: 'Brainstem & Cerebellum', note: 'Midbrain, Pons, Medulla' },
@@ -339,7 +341,7 @@ async function main() {
 
     const state = {
       layers: { cortical: 'solid', midbrain: 'solid', deep: 'solid' },
-      systems: { cortex_lobe: true, brainstem_cerebellum: true, cranial_nerves: true, diencephalon: true, basal_ganglia: true, limbic: true, ventricles: true, white_matter: false, vasculature: false },
+      systems: { cortex_lobe: true, brainstem_cerebellum: true, cranial_nerves: true, diencephalon: true, thalamic_nuclei: false, basal_ganglia: true, limbic: true, ventricles: true, white_matter: false, vasculature: false },
       hemi: { left: true, right: true },
       ghostOpacity: 0.25,
       shading: 'atlas',
@@ -391,7 +393,7 @@ async function main() {
     }
 
     // =========================================================================
-    // WEBGL1 ENGINE RENDERING 84 FSAVERAGE5/ENIGMA + 71 SCHEMATIC MESHES
+    // WEBGL1 ENGINE RENDERING THE SHIPPED MESHES
     // =========================================================================
     const canvas = document.getElementById('glCanvas');
     const gl = canvas.getContext('webgl', { antialias: true, alpha: true });
@@ -788,7 +790,7 @@ async function main() {
         b.onclick = () => {
           const id = b.dataset.sys;
           state.systems[id] = !state.systems[id];
-          if (state.systems[id] && state.layers.deep === 'hidden' && ['white_matter','vasculature','ventricles','limbic','basal_ganglia','diencephalon'].includes(id)) state.layers.deep = 'solid';
+          if (state.systems[id] && state.layers.deep === 'hidden' && ['white_matter','vasculature','ventricles','limbic','basal_ganglia','diencephalon','thalamic_nuclei'].includes(id)) state.layers.deep = 'solid';
           renderUI(); requestFrame();
         };
       });
@@ -834,7 +836,7 @@ async function main() {
         const t = BY_ID[state.quizTargetId];
         panel.innerHTML = \`
           <div class="flex items-center justify-between pb-2 border-b border-[var(--border)]">
-            <span class="font-semibold text-sm">3D Flashcards (155 Structures)</span>
+            <span class="font-semibold text-sm">3D Flashcards (179 Structures)</span>
             <button id="exitQuizBtn" class="px-2 py-0.5 rounded border border-[var(--border)]">Close</button>
           </div>
           \${!state.quizFlipped ? \`
@@ -910,7 +912,7 @@ async function main() {
               <h2 class="text-sm font-semibold">Anatomical Index</h2>
               <span class="font-mono text-[11px] px-2 py-0.5 rounded-full bg-[var(--background)] text-[var(--muted-foreground)]">\${shown.length} shown</span>
             </div>
-            <p class="text-[var(--muted-foreground)] mt-0.5">84 fsaverage5/ENIGMA meshes + 71 schematic shapes. Tap any structure or open Views.</p>
+            <p class="text-[var(--muted-foreground)] mt-0.5">138 atlas or template shapes + 41 schematic shapes. Tap any structure or open Views.</p>
           </div>
           <div class="grid grid-cols-3 gap-1.5">
             \${['cortical', 'midbrain', 'deep'].map((l) => \`<button data-blayer="\${l}" class="h-8 rounded-lg capitalize font-medium border \${state.browseLayer === l ? 'border-[var(--primary)] text-[var(--primary)]' : 'border-[var(--border)] text-[var(--muted-foreground)]'} bg-[var(--background)]">\${l}</button>\`).join('')}
@@ -1009,7 +1011,7 @@ async function main() {
   fs.mkdirSync(path.dirname(OUT_HTML), { recursive: true });
   fs.writeFileSync(OUT_HTML, html, 'utf8');
   console.log(
-    `Built self-contained preview (84 fsaverage5/ENIGMA + 71 schematic): ${OUT_HTML}\n` +
+    `Built self-contained preview (179 structures): ${OUT_HTML}\n` +
       `  • ${packed.meta.length} meshes | ${packed.totalTris} triangles | ${(
         Buffer.byteLength(html, 'utf8') / 1024
       ).toFixed(1)} KB total HTML`,

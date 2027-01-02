@@ -1,0 +1,660 @@
+{
+  "space": "MNI152NLin2009bAsym",
+  "sourceSha256": {
+    "ATAG_basal_ganglia.nii.gz": "226fa9ff4d841ad2e13efeb791950901f4b9e69da37ca61e0e4730c31ca7057a",
+    "CerebrA.nii.gz": "f1463a310431ced276fae4f97283620b5fe2b4a9132f0da7b11148111d24cca6",
+    "THOMAS.nii.gz": "d20da544a60cfcc2840d7a1b3c09a76c84f03dbcd635e946f9aa3729e8980dce",
+    "human_T1w.nii.gz": "aa43d19ea5d1a2f60671ce289f626e5dce272ff70a5006394ef26021227c9f8f",
+    "human_T2w.nii.gz": "3b8c2b205771aaefaf15fced8bf43f9fe724e3769dc6237ee64f765553da702e"
+  },
+  "structures": {
+    "L_cerebellum": {
+      "kind": "atlas",
+      "note": "CerebrA cerebellum (Manera et al. 2020)",
+      "labelMm3": 78728.8,
+      "meshMm3": 78559.8,
+      "centroid": [
+        -25.5,
+        -61.7,
+        -38.3
+      ],
+      "triangles": 9000
+    },
+    "L_mb_inf_colliculus": {
+      "kind": "template",
+      "note": "Outline from the MNI152 template; internal boundary is a landmark plane",
+      "labelMm3": 131.9,
+      "meshMm3": 133.3,
+      "centroid": [
+        -4.3,
+        -36.4,
+        -11.0
+      ],
+      "triangles": 700
+    },
+    "L_mb_peduncle": {
+      "kind": "template",
+      "note": "Outline from the MNI152 template; internal boundary is a landmark plane",
+      "labelMm3": 988.2,
+      "meshMm3": 1001.7,
+      "centroid": [
+        -15.3,
+        -17.3,
+        -12.8
+      ],
+      "triangles": 1400
+    },
+    "L_mb_red_nucleus": {
+      "kind": "atlas",
+      "note": "ATAG 7T red nucleus (Keuken et al. 2014)",
+      "labelMm3": 225.8,
+      "meshMm3": 225.0,
+      "centroid": [
+        -4.2,
+        -18.3,
+        -8.2
+      ],
+      "triangles": 700
+    },
+    "L_mb_substantia_nigra": {
+      "kind": "template",
+      "note": "ATAG 7T core label (Keuken et al. 2014) grown up to 3 mm along the T2-dark band of the MNI152 template; upper limit set at z = -9",
+      "labelMm3": 436.4,
+      "meshMm3": 433.9,
+      "centroid": [
+        -9.9,
+        -13.5,
+        -13.0
+      ],
+      "triangles": 1100
+    },
+    "L_mb_sup_colliculus": {
+      "kind": "template",
+      "note": "Outline from the MNI152 template; internal boundary is a landmark plane",
+      "labelMm3": 358.0,
+      "meshMm3": 364.5,
+      "centroid": [
+        -4.4,
+        -32.3,
+        -5.6
+      ],
+      "triangles": 700
+    },
+    "L_thal_av": {
+      "kind": "atlas",
+      "note": "THOMAS thalamic atlas (Saranathan et al. 2021)",
+      "labelMm3": 232.2,
+      "meshMm3": 228.8,
+      "centroid": [
+        -5.5,
+        -7.8,
+        12.0
+      ],
+      "triangles": 500
+    },
+    "L_thal_cm": {
+      "kind": "atlas",
+      "note": "THOMAS thalamic atlas (Saranathan et al. 2021)",
+      "labelMm3": 180.6,
+      "meshMm3": 178.2,
+      "centroid": [
+        -10.1,
+        -20.4,
+        2.8
+      ],
+      "triangles": 500
+    },
+    "L_thal_habenula": {
+      "kind": "atlas",
+      "note": "THOMAS thalamic atlas (Saranathan et al. 2021)",
+      "labelMm3": 41.6,
+      "meshMm3": 40.2,
+      "centroid": [
+        -3.5,
+        -24.3,
+        2.5
+      ],
+      "triangles": 500
+    },
+    "L_thal_lgn": {
+      "kind": "atlas",
+      "note": "THOMAS thalamic atlas (Saranathan et al. 2021)",
+      "labelMm3": 150.5,
+      "meshMm3": 148.1,
+      "centroid": [
+        -23.6,
+        -25.3,
+        -5.8
+      ],
+      "triangles": 500
+    },
+    "L_thal_md": {
+      "kind": "atlas",
+      "note": "THOMAS thalamic atlas (Saranathan et al. 2021)",
+      "labelMm3": 994.6,
+      "meshMm3": 990.5,
+      "centroid": [
+        -5.8,
+        -17.7,
+        7.0
+      ],
+      "triangles": 500
+    },
+    "L_thal_mgn": {
+      "kind": "atlas",
+      "note": "THOMAS thalamic atlas (Saranathan et al. 2021)",
+      "labelMm3": 107.6,
+      "meshMm3": 107.4,
+      "centroid": [
+        -13.3,
+        -27.4,
+        -3.5
+      ],
+      "triangles": 500
+    },
+    "L_thal_mtt": {
+      "kind": "atlas",
+      "note": "THOMAS thalamic atlas (Saranathan et al. 2021)",
+      "labelMm3": 44.6,
+      "meshMm3": 41.4,
+      "centroid": [
+        -4.3,
+        -9.6,
+        -4.4
+      ],
+      "triangles": 500
+    },
+    "L_thal_pulvinar": {
+      "kind": "atlas",
+      "note": "THOMAS thalamic atlas (Saranathan et al. 2021)",
+      "labelMm3": 2368.4,
+      "meshMm3": 2356.3,
+      "centroid": [
+        -15.8,
+        -27.9,
+        6.6
+      ],
+      "triangles": 500
+    },
+    "L_thal_va": {
+      "kind": "atlas",
+      "note": "THOMAS thalamic atlas (Saranathan et al. 2021)",
+      "labelMm3": 411.6,
+      "meshMm3": 406.0,
+      "centroid": [
+        -8.4,
+        -6.7,
+        4.3
+      ],
+      "triangles": 500
+    },
+    "L_thal_vla": {
+      "kind": "atlas",
+      "note": "THOMAS thalamic atlas (Saranathan et al. 2021)",
+      "labelMm3": 121.6,
+      "meshMm3": 118.8,
+      "centroid": [
+        -13.0,
+        -11.0,
+        2.3
+      ],
+      "triangles": 500
+    },
+    "L_thal_vlp": {
+      "kind": "atlas",
+      "note": "THOMAS thalamic atlas (Saranathan et al. 2021)",
+      "labelMm3": 1122.0,
+      "meshMm3": 1114.3,
+      "centroid": [
+        -13.4,
+        -13.4,
+        8.8
+      ],
+      "triangles": 500
+    },
+    "L_thal_vpl": {
+      "kind": "atlas",
+      "note": "THOMAS thalamic atlas (Saranathan et al. 2021)",
+      "labelMm3": 389.8,
+      "meshMm3": 386.6,
+      "centroid": [
+        -19.0,
+        -21.4,
+        5.4
+      ],
+      "triangles": 500
+    },
+    "L_wm_internal_capsule": {
+      "kind": "template",
+      "note": "MNI152 T1 white matter lying between the CerebrA caudate/thalamus and putamen/pallidum labels",
+      "labelMm3": 7455.0,
+      "meshMm3": 7366.8,
+      "centroid": [
+        -21.1,
+        -3.5,
+        6.9
+      ],
+      "triangles": 1800
+    },
+    "M_bs_medulla_dorsal": {
+      "kind": "template",
+      "note": "Outline from the MNI152 template; internal boundary is a landmark plane",
+      "labelMm3": 3168.1,
+      "meshMm3": 3186.1,
+      "centroid": [
+        -0.0,
+        -44.7,
+        -56.0
+      ],
+      "triangles": 1600
+    },
+    "M_bs_medulla_pyramids": {
+      "kind": "template",
+      "note": "Outline from the MNI152 template; internal boundary is a landmark plane",
+      "labelMm3": 3279.1,
+      "meshMm3": 3330.6,
+      "centroid": [
+        -0.1,
+        -37.3,
+        -55.7
+      ],
+      "triangles": 1600
+    },
+    "M_bs_pons_tegmentum": {
+      "kind": "template",
+      "note": "Outline from the MNI152 template; internal boundary is a landmark plane",
+      "labelMm3": 7672.4,
+      "meshMm3": 7746.7,
+      "centroid": [
+        -0.1,
+        -35.4,
+        -31.9
+      ],
+      "triangles": 1800
+    },
+    "M_bs_pons_ventral": {
+      "kind": "template",
+      "note": "Outline from the MNI152 template; internal boundary is a landmark plane",
+      "labelMm3": 12604.6,
+      "meshMm3": 12664.5,
+      "centroid": [
+        -0.1,
+        -23.9,
+        -34.3
+      ],
+      "triangles": 2600
+    },
+    "M_cerebellum_vermis": {
+      "kind": "atlas",
+      "note": "CerebrA vermal lobules I-X (Manera et al. 2020)",
+      "labelMm3": 15275.6,
+      "meshMm3": 15230.5,
+      "centroid": [
+        -0.0,
+        -59.5,
+        -23.4
+      ],
+      "triangles": 4000
+    },
+    "M_cn2_optic": {
+      "kind": "atlas",
+      "note": "CerebrA optic chiasm with adjoining nerve and tract (Manera et al. 2020)",
+      "labelMm3": 1449.5,
+      "meshMm3": 1426.7,
+      "centroid": [
+        0.0,
+        3.7,
+        -20.0
+      ],
+      "triangles": 1500
+    },
+    "M_deep_fourth_ventricle": {
+      "kind": "template",
+      "note": "CerebrA fourth ventricle (Manera et al. 2020) joined to an aqueduct following the T1 template",
+      "labelMm3": 1417.8,
+      "meshMm3": 1402.7,
+      "centroid": [
+        0.0,
+        -43.9,
+        -30.4
+      ],
+      "triangles": 1500
+    },
+    "M_deep_hypothalamus": {
+      "kind": "template",
+      "note": "Medial anterior part of the CerebrA ventral diencephalon; its lateral and posterior limits are approximate",
+      "labelMm3": 949.2,
+      "meshMm3": 934.1,
+      "centroid": [
+        0.0,
+        -4.2,
+        -9.6
+      ],
+      "triangles": 900
+    },
+    "M_deep_pituitary": {
+      "kind": "template",
+      "note": "Outlined on the sellar signal of the MNI152 T1 template",
+      "labelMm3": 521.8,
+      "meshMm3": 516.7,
+      "centroid": [
+        -0.5,
+        2.7,
+        -32.2
+      ],
+      "triangles": 700
+    },
+    "M_deep_subthalamic": {
+      "kind": "template",
+      "note": "Outlined on the T2-dark region of the MNI152 2009b template beside the ATAG core",
+      "labelMm3": 268.1,
+      "meshMm3": 268.3,
+      "centroid": [
+        -0.5,
+        -12.7,
+        -6.6
+      ],
+      "triangles": 1000
+    },
+    "M_deep_third_ventricle": {
+      "kind": "atlas",
+      "note": "CerebrA third ventricle (Manera et al. 2020)",
+      "labelMm3": 1583.8,
+      "meshMm3": 1553.3,
+      "centroid": [
+        0.0,
+        -12.9,
+        -0.3
+      ],
+      "triangles": 1200
+    },
+    "M_mb_pag": {
+      "kind": "template",
+      "note": "Tissue within about 4 mm of the cerebral aqueduct on the MNI152 template",
+      "labelMm3": 393.8,
+      "meshMm3": 392.8,
+      "centroid": [
+        -0.0,
+        -31.5,
+        -11.2
+      ],
+      "triangles": 900
+    },
+    "M_mb_tegmentum": {
+      "kind": "template",
+      "note": "Outline from the MNI152 template; internal boundary is a landmark plane",
+      "labelMm3": 7066.4,
+      "meshMm3": 7094.6,
+      "centroid": [
+        -0.0,
+        -23.4,
+        -13.0
+      ],
+      "triangles": 2200
+    },
+    "M_wm_cc_body": {
+      "kind": "template",
+      "note": "Outlined on T1 white matter of the MNI152 template within 7 mm of the midline; divided by length (anterior sixth-plus, middle, posterior fifth)",
+      "labelMm3": 4400.2,
+      "meshMm3": 4401.9,
+      "centroid": [
+        -0.0,
+        -5.2,
+        22.6
+      ],
+      "triangles": 1600
+    },
+    "M_wm_cc_genu": {
+      "kind": "template",
+      "note": "Outlined on T1 white matter of the MNI152 template within 7 mm of the midline; divided by length (anterior sixth-plus, middle, posterior fifth)",
+      "labelMm3": 2105.4,
+      "meshMm3": 2113.6,
+      "centroid": [
+        -0.0,
+        25.0,
+        10.7
+      ],
+      "triangles": 1200
+    },
+    "M_wm_cc_splenium": {
+      "kind": "template",
+      "note": "Outlined on T1 white matter of the MNI152 template within 7 mm of the midline; divided by length (anterior sixth-plus, middle, posterior fifth)",
+      "labelMm3": 2925.2,
+      "meshMm3": 2938.9,
+      "centroid": [
+        -0.1,
+        -36.0,
+        16.4
+      ],
+      "triangles": 1200
+    },
+    "R_cerebellum": {
+      "kind": "atlas",
+      "note": "CerebrA cerebellum (Manera et al. 2020)",
+      "labelMm3": 79395.5,
+      "meshMm3": 79202.5,
+      "centroid": [
+        25.2,
+        -61.6,
+        -38.4
+      ],
+      "triangles": 9000
+    },
+    "R_mb_inf_colliculus": {
+      "kind": "template",
+      "note": "Outline from the MNI152 template; internal boundary is a landmark plane",
+      "labelMm3": 122.1,
+      "meshMm3": 123.7,
+      "centroid": [
+        4.2,
+        -36.3,
+        -10.9
+      ],
+      "triangles": 700
+    },
+    "R_mb_peduncle": {
+      "kind": "template",
+      "note": "Outline from the MNI152 template; internal boundary is a landmark plane",
+      "labelMm3": 918.0,
+      "meshMm3": 932.9,
+      "centroid": [
+        15.3,
+        -16.9,
+        -12.8
+      ],
+      "triangles": 1400
+    },
+    "R_mb_red_nucleus": {
+      "kind": "atlas",
+      "note": "ATAG 7T red nucleus (Keuken et al. 2014)",
+      "labelMm3": 223.4,
+      "meshMm3": 219.8,
+      "centroid": [
+        5.5,
+        -18.0,
+        -8.2
+      ],
+      "triangles": 700
+    },
+    "R_mb_substantia_nigra": {
+      "kind": "template",
+      "note": "ATAG 7T core label (Keuken et al. 2014) grown up to 3 mm along the T2-dark band of the MNI152 template; upper limit set at z = -9",
+      "labelMm3": 423.6,
+      "meshMm3": 421.7,
+      "centroid": [
+        9.7,
+        -13.1,
+        -13.0
+      ],
+      "triangles": 1100
+    },
+    "R_mb_sup_colliculus": {
+      "kind": "template",
+      "note": "Outline from the MNI152 template; internal boundary is a landmark plane",
+      "labelMm3": 349.5,
+      "meshMm3": 353.7,
+      "centroid": [
+        4.4,
+        -32.3,
+        -5.6
+      ],
+      "triangles": 700
+    },
+    "R_thal_av": {
+      "kind": "atlas",
+      "note": "THOMAS thalamic atlas (Saranathan et al. 2021)",
+      "labelMm3": 240.6,
+      "meshMm3": 236.9,
+      "centroid": [
+        5.4,
+        -6.4,
+        11.9
+      ],
+      "triangles": 500
+    },
+    "R_thal_cm": {
+      "kind": "atlas",
+      "note": "THOMAS thalamic atlas (Saranathan et al. 2021)",
+      "labelMm3": 181.1,
+      "meshMm3": 179.2,
+      "centroid": [
+        10.0,
+        -19.4,
+        2.8
+      ],
+      "triangles": 500
+    },
+    "R_thal_habenula": {
+      "kind": "atlas",
+      "note": "THOMAS thalamic atlas (Saranathan et al. 2021)",
+      "labelMm3": 38.0,
+      "meshMm3": 36.8,
+      "centroid": [
+        3.7,
+        -23.6,
+        2.4
+      ],
+      "triangles": 500
+    },
+    "R_thal_lgn": {
+      "kind": "atlas",
+      "note": "THOMAS thalamic atlas (Saranathan et al. 2021)",
+      "labelMm3": 153.6,
+      "meshMm3": 150.7,
+      "centroid": [
+        23.4,
+        -24.4,
+        -5.5
+      ],
+      "triangles": 500
+    },
+    "R_thal_md": {
+      "kind": "atlas",
+      "note": "THOMAS thalamic atlas (Saranathan et al. 2021)",
+      "labelMm3": 1008.6,
+      "meshMm3": 1000.2,
+      "centroid": [
+        5.9,
+        -16.6,
+        7.0
+      ],
+      "triangles": 500
+    },
+    "R_thal_mgn": {
+      "kind": "atlas",
+      "note": "THOMAS thalamic atlas (Saranathan et al. 2021)",
+      "labelMm3": 106.2,
+      "meshMm3": 105.9,
+      "centroid": [
+        13.2,
+        -26.4,
+        -3.2
+      ],
+      "triangles": 500
+    },
+    "R_thal_mtt": {
+      "kind": "atlas",
+      "note": "THOMAS thalamic atlas (Saranathan et al. 2021)",
+      "labelMm3": 44.9,
+      "meshMm3": 42.1,
+      "centroid": [
+        4.0,
+        -9.2,
+        -4.9
+      ],
+      "triangles": 500
+    },
+    "R_thal_pulvinar": {
+      "kind": "atlas",
+      "note": "THOMAS thalamic atlas (Saranathan et al. 2021)",
+      "labelMm3": 2114.5,
+      "meshMm3": 2101.7,
+      "centroid": [
+        15.5,
+        -26.8,
+        6.7
+      ],
+      "triangles": 500
+    },
+    "R_thal_va": {
+      "kind": "atlas",
+      "note": "THOMAS thalamic atlas (Saranathan et al. 2021)",
+      "labelMm3": 465.2,
+      "meshMm3": 458.9,
+      "centroid": [
+        8.6,
+        -5.1,
+        4.1
+      ],
+      "triangles": 500
+    },
+    "R_thal_vla": {
+      "kind": "atlas",
+      "note": "THOMAS thalamic atlas (Saranathan et al. 2021)",
+      "labelMm3": 117.6,
+      "meshMm3": 115.3,
+      "centroid": [
+        13.2,
+        -9.7,
+        1.9
+      ],
+      "triangles": 500
+    },
+    "R_thal_vlp": {
+      "kind": "atlas",
+      "note": "THOMAS thalamic atlas (Saranathan et al. 2021)",
+      "labelMm3": 1238.8,
+      "meshMm3": 1229.6,
+      "centroid": [
+        13.4,
+        -11.7,
+        8.7
+      ],
+      "triangles": 500
+    },
+    "R_thal_vpl": {
+      "kind": "atlas",
+      "note": "THOMAS thalamic atlas (Saranathan et al. 2021)",
+      "labelMm3": 379.0,
+      "meshMm3": 371.8,
+      "centroid": [
+        18.5,
+        -20.2,
+        5.7
+      ],
+      "triangles": 500
+    },
+    "R_wm_internal_capsule": {
+      "kind": "template",
+      "note": "MNI152 T1 white matter lying between the CerebrA caudate/thalamus and putamen/pallidum labels",
+      "labelMm3": 7483.5,
+      "meshMm3": 7386.0,
+      "centroid": [
+        21.0,
+        -3.5,
+        6.9
+      ],
+      "triangles": 1800
+    }
+  }
+}

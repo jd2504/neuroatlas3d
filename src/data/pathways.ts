@@ -26,13 +26,14 @@ export const NEURAL_PATHWAYS: NeuralPathwayCircuit[] = [
   {
     id: 'papez_left',
     name: 'Papez Episodic Memory Circuit',
-    summary: 'Entorhinal → Hippocampus → Fornix → Mammillary bodies → Anterior Thalamus → Cingulate cortex.',
+    summary: 'Entorhinal → Hippocampus → Fornix → Mammillary bodies → Mammillothalamic tract → Anteroventral nucleus → Cingulate cortex.',
     nodes: [
       'L_ctx_entorhinal',
       'L_deep_hippocampus',
       'M_deep_fornix',
       'M_deep_mammillary',
-      'L_deep_thalamus',
+      'L_thal_mtt',
+      'L_thal_av',
       'L_ctx_posteriorcingulate',
       'L_ctx_parahippocampal',
     ],
@@ -40,14 +41,14 @@ export const NEURAL_PATHWAYS: NeuralPathwayCircuit[] = [
   {
     id: 'basal_ganglia_loop',
     name: 'Basal Ganglia Direct / Indirect Motor Loop',
-    summary: 'Substantia Nigra → Caudate/Putamen → Globus Pallidus ↔ Subthalamic Nucleus → Thalamus → Motor Cortex.',
+    summary: 'Substantia Nigra → Caudate/Putamen → Globus Pallidus ↔ Subthalamic Nucleus → VLa Thalamus → Motor Cortex.',
     nodes: [
       'L_mb_substantia_nigra',
       'L_deep_caudate',
       'L_deep_putamen',
       'L_deep_pallidum',
       'M_deep_subthalamic',
-      'L_deep_thalamus',
+      'L_thal_vla',
       'L_ctx_precentral',
     ],
   },
@@ -69,7 +70,7 @@ export const NEURAL_PATHWAYS: NeuralPathwayCircuit[] = [
     summary: 'Optic Nerve/Chiasm → LGN (Thalamus) → Optic Radiation & Meyer Loop → Pericalcarine V1.',
     nodes: [
       'M_cn2_optic',
-      'L_deep_thalamus',
+      'L_thal_lgn',
       'L_wm_optic_radiation',
       'L_ctx_pericalcarine',
       'L_ctx_cuneus',

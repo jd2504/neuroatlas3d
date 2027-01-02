@@ -9,6 +9,7 @@ import {
   setBillingAdapterForTests,
 } from '../billing';
 import type { RevenueCatPlugin } from '../billing/revenueCatAdapter';
+import { CURATED_VIEWS } from '../../data/curatedViews';
 import { useAtlasStore } from '../../store/useAtlasStore';
 import type { SavedCameraView } from '../../types/anatomy';
 
@@ -217,6 +218,16 @@ describe('Phase 3 M3 — Production Billing Adapter & Entitlement Gating', () =>
     expect(useAtlasStore.getState().proGateFeature).toBe('tissue_mode');
   });
 
+  it('opens views saved before the thalamic nuclei existed with them switched off', () => {
+    useAtlasStore.setState({ tier: 'pro' });
+    const { thalamic_nuclei: _unused, ...oldSystems } = CURATED_VIEWS[0].systems;
+    useAtlasStore.getState().applySavedView({
+      ...CURATED_VIEWS[0],
+      systems: oldSystems as (typeof CURATED_VIEWS)[0]['systems'],
+    });
+    expect(useAtlasStore.getState().systems.thalamic_nuclei).toBe(false);
+  });
+
   it('F8 fix: applySavedView enforces tissue_mode and systems_overlays gates on Free tier', () => {
     setBillingAdapterForTests(new LocalDemoAdapter());
     useAtlasStore.getState().setTier('free');
@@ -234,6 +245,7 @@ describe('Phase 3 M3 — Production Billing Adapter & Entitlement Gating', () =>
         brainstem_cerebellum: false,
         cranial_nerves: false,
         diencephalon: false,
+        thalamic_nuclei: false,
         basal_ganglia: false,
         limbic: false,
         ventricles: false,

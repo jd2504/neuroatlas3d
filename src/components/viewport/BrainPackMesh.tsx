@@ -8,6 +8,7 @@ import { resolveStructureColor } from '../../lib/colorPalettes';
 import { triggerSelectionHaptic } from '../../lib/haptics';
 import { isPinnedMode, needsGhostedSurroundings } from '../../lib/studyLogic';
 import { raycastVisiblePart } from '../../lib/clippedRaycast';
+import { CAP_ORDER, getCapPose, isCutByPlane } from '../../lib/sliceUtils';
 import { useAtlasStore } from '../../store/useAtlasStore';
 import type { AtlasStructure, LayerVisibilityMode, PackId } from '../../types/anatomy';
 
@@ -88,9 +89,12 @@ interface SingleAnatomyMeshProps {
   isHovered: boolean;
   isStudyPinned: boolean;
   clipPlane: THREE.Plane | null;
+  /** Where to draw the cut face, or null when the slice plane misses this structure. */
+  capPose: ReturnType<typeof getCapPose>;
 }
 
 interface MaterialBundle {
+  cap: THREE.MeshStandardMaterial;
   solid: THREE.MeshStandardMaterial;
   stencilBack: THREE.MeshBasicMaterial;
   stencilFront: THREE.MeshBasicMaterial;
@@ -141,9 +145,29 @@ function createMaterialBundle(
       stencilZFail: THREE.DecrementWrapStencilOp,
       stencilZPass: THREE.DecrementWrapStencilOp,
     }),
+    // Fills this structure's own cut face in its own colour, then clears the stencil for the next one
+    // Coplanar faces of different sizes round to slightly different depths, so each is nudged forward
+    // by its paint order to keep the later one on top without striping
+    cap: new THREE.MeshStandardMaterial({
+      color: new THREE.Color(colorHex),
+      roughness: 0.9,
+      metalness: 0,
+      side: THREE.DoubleSide,
+      polygonOffset: true,
+      polygonOffsetFactor: 0,
+      polygonOffsetUnits: -4 * (CAP_ORDER[structure.meshNode] ?? 0),
+      stencilWrite: true,
+      stencilRef: 0,
+      stencilFunc: THREE.NotEqualStencilFunc,
+      stencilFail: THREE.ZeroStencilOp,
+      stencilZFail: THREE.ZeroStencilOp,
+      stencilZPass: THREE.ZeroStencilOp,
+    }),
     ghost: createGhostMaterial(colorHex),
   };
 }
+
+const CAP_GEOMETRY = new THREE.PlaneGeometry(1, 1);
 
 function SingleAnatomyMesh({
   entry,
@@ -152,6 +176,7 @@ function SingleAnatomyMesh({
   isHovered,
   isStudyPinned,
   clipPlane,
+  capPose,
 }: SingleAnatomyMeshProps) {
   const { structure, geometry } = entry;
   const shadingMode = useAtlasStore((s) => s.shadingMode);
@@ -172,6 +197,7 @@ function SingleAnatomyMesh({
   useEffect(() => {
     const bundle = matsRef.current;
     bundle.solid.color.set(baseColor);
+    bundle.cap.color.set(baseColor);
     if (isStudyPinned) {
       bundle.solid.emissive.set('#2dd4bf');
       bundle.solid.emissiveIntensity = 0.52;
@@ -206,6 +232,7 @@ function SingleAnatomyMesh({
     const bundle = matsRef.current;
     return () => {
       bundle.solid.dispose();
+      bundle.cap.dispose();
       bundle.stencilBack.dispose();
       bundle.stencilFront.dispose();
       bundle.ghost.dispose();
@@ -260,8 +287,7 @@ function SingleAnatomyMesh({
     }
   };
 
-  // Watertight deep/brainstem/tract/vessel packs get solid stencil cross-section caps when sliced
-  const useStencilCap = Boolean(clipPlane) && structure.pack !== 'cortex';
+  const capOrder = 20 + (CAP_ORDER[structure.meshNode] ?? 0) * 3;
 
   return (
     <group>
@@ -277,18 +303,28 @@ function SingleAnatomyMesh({
         onPointerOver={handlePointerOver}
         onPointerOut={handlePointerOut}
       />
-      {useStencilCap && (
+      {/* Closed shapes get a solid cut face; cortical parcels are open patches and cannot be capped */}
+      {capPose && structure.pack !== 'cortex' && (
         <>
           <mesh
             geometry={geometry}
             material={materials.stencilBack}
-            renderOrder={1}
+            renderOrder={capOrder}
             raycast={noopRaycast}
           />
           <mesh
             geometry={geometry}
             material={materials.stencilFront}
-            renderOrder={1}
+            renderOrder={capOrder}
+            raycast={noopRaycast}
+          />
+          <mesh
+            geometry={CAP_GEOMETRY}
+            material={materials.cap}
+            position={capPose.position}
+            rotation={capPose.rotation}
+            scale={capPose.scale}
+            renderOrder={capOrder + 1}
             raycast={noopRaycast}
           />
         </>
@@ -312,6 +348,8 @@ export function BrainPackMesh({ packId, fileUrl, clipPlane }: BrainPackMeshProps
   const systems = useAtlasStore((s) => s.systems);
   const hemispheres = useAtlasStore((s) => s.hemispheres);
   const isolatedId = useAtlasStore((s) => s.isolatedId);
+  const sliceAxis = useAtlasStore((s) => s.sliceAxis);
+  const sliceOffset = useAtlasStore((s) => s.sliceOffset);
   const hiddenStructureIds = useAtlasStore((s) => s.hiddenStructureIds);
   const selectedId = useAtlasStore((s) => s.selectedId);
   const hoveredId = useAtlasStore((s) => s.hoveredId);
@@ -402,7 +440,18 @@ export function BrainPackMesh({ packId, fileUrl, clipPlane }: BrainPackMeshProps
           effectiveMode = 'hidden';
         }
         if (isolatedId) {
-          effectiveMode = structure.id === isolatedId ? 'solid' : 'ghost';
+          if (structure.id === isolatedId) effectiveMode = 'solid';
+          else if (effectiveMode !== 'hidden') effectiveMode = 'ghost';
+        }
+        // The nuclei fill the thalamus, so its outer surface steps back when they are switched on
+        if (
+          systems.thalamic_nuclei &&
+          !studyOpen &&
+          effectiveMode === 'solid' &&
+          structure.id.endsWith('_deep_thalamus') &&
+          isolatedId !== structure.id
+        ) {
+          effectiveMode = 'ghost';
         }
 
         const isStudyPinned = pinnedId === structure.id;
@@ -421,6 +470,11 @@ export function BrainPackMesh({ packId, fileUrl, clipPlane }: BrainPackMeshProps
             isHovered={hoveredId === structure.id}
             isStudyPinned={isStudyPinned}
             clipPlane={clipPlane}
+            capPose={
+              isCutByPlane(structure.meshNode, sliceAxis, sliceOffset)
+                ? getCapPose(structure.meshNode, sliceAxis, sliceOffset)
+                : null
+            }
           />
         );
       })}

@@ -107,6 +107,29 @@ describe('Anatomical Fuzzy Answer Matching & Smart Distractors', () => {
     expect(evaluateAnatomyAnswer('Cerebellum', hippo).isCorrect).toBe(false);
   });
 
+  it('never accepts another structure, a parent region or the wrong side', () => {
+    const base = (s: { name: string }) => s.name.replace(/\b(left|right)\b ?/gi, '');
+    const wrong: string[] = [];
+    for (const answer of ATLAS_STRUCTURES) {
+      expect(evaluateAnatomyAnswer(answer.name, answer).isCorrect, answer.name).toBe(true);
+      expect(evaluateAnatomyAnswer(base(answer), answer).isCorrect, base(answer)).toBe(true);
+      for (const target of ATLAS_STRUCTURES) {
+        if (target.id !== answer.id && evaluateAnatomyAnswer(answer.name, target).isCorrect) {
+          wrong.push(`${answer.name} => ${target.name}`);
+        }
+      }
+    }
+    expect(wrong).toEqual([]);
+
+    const grade = (typed: string, id: string) => evaluateAnatomyAnswer(typed, STRUCTURE_BY_ID[id]);
+    expect(grade('superior colliculus', 'L_mb_inf_colliculus').reason).toBe('other_structure');
+    expect(grade('frontal lobe', 'L_ctx_precentral').reason).toBe('too_general');
+    expect(grade('right thalamus', 'L_deep_thalamus').reason).toBe('wrong_side');
+    expect(grade('LGN', 'L_thal_lgn').isCorrect).toBe(true);
+    // Listed on the left twin only, but equally right for the right one
+    expect(grade('caudal colliculus', 'R_mb_inf_colliculus').isCorrect).toBe(true);
+  });
+
   it('picks same-system/same-layer distractors without target or contralateral twin', () => {
     const leftThalamus = STRUCTURE_BY_ID['L_deep_thalamus'];
     const distractors = generateSmartDistractors(leftThalamus, ATLAS_STRUCTURES, 3);
@@ -154,12 +177,16 @@ describe('Phase 2: Curated Views, Neural Pathways, Approximate MNI Slicing & Col
   });
 
   it('formats approximate MNI slice coordinates and locates structures near the active slice plane', () => {
-    expect(formatMniSliceCoordinate('axial', -0.17)).toBe('Z = -7 mm (MNI)');
-    expect(formatMniSliceCoordinate('coronal', 0.18)).toBe('Y = +0 mm (MNI)');
-    expect(formatMniSliceCoordinate('sagittal', -0.2)).toBe('X = -20 mm (MNI)');
+    expect(formatMniSliceCoordinate('axial', -0.17)).toBe('Z = -7 mm (MNI152)');
+    expect(formatMniSliceCoordinate('coronal', 0.18)).toBe('Y = +0 mm (MNI152)');
+    expect(formatMniSliceCoordinate('sagittal', -0.2)).toBe('X = -20 mm (MNI152)');
 
-    const nearMidbrain = findStructuresNearSlice('axial', -0.17, ATLAS_STRUCTURES, 0.1, 10);
-    expect(nearMidbrain.length).toBeGreaterThan(0);
+    const nearMidbrain = findStructuresNearSlice('axial', -0.17, ATLAS_STRUCTURES);
+    const ids = nearMidbrain.map((s) => s.id);
+    for (const id of ['L_mb_red_nucleus', 'R_mb_red_nucleus', 'M_mb_tegmentum', 'M_deep_subthalamic', 'L_deep_hippocampus']) {
+      expect(ids).toContain(id);
+    }
+    expect(ids).not.toContain('M_bs_pons_ventral');
   });
 
   it('resolves Atlas, Realistic Tissue, and Okabe-Ito Color-Safe colors cleanly', () => {

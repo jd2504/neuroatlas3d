@@ -12,6 +12,7 @@ export type AnatomicalSystemId =
   | 'brainstem_cerebellum'
   | 'cranial_nerves'
   | 'diencephalon'
+  | 'thalamic_nuclei'
   | 'basal_ganglia'
   | 'limbic'
   | 'ventricles'

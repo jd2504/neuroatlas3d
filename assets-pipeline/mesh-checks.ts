@@ -150,16 +150,22 @@ export function quizSurroundings(target: CheckMesh, all: CheckMesh[]): CheckMesh
   return all.filter((m) => m !== target && (target.pack === 'cortex' || m.pack !== 'cortex'));
 }
 
+/**
+ * Targets whose surroundings are ghosted in a quiz. Left and right twins are treated alike, so a
+ * borderline view angle on one side cannot make the two sides behave differently.
+ */
 export function findOccludedTargets(
   meshes: CheckMesh[],
   focus: Record<string, CameraFocusPreset>,
 ): string[] {
-  return meshes
-    .filter(
-      (m) =>
-        visibleFraction(m, quizSurroundings(m, meshes), focus[m.name].position) <
-        MIN_VISIBLE_FRACTION,
-    )
-    .map((m) => m.name)
-    .sort();
+  const names = new Set(meshes.map((m) => m.name));
+  const occluded = new Set<string>();
+  for (const m of meshes) {
+    const visible = visibleFraction(m, quizSurroundings(m, meshes), focus[m.name].position);
+    if (visible >= MIN_VISIBLE_FRACTION) continue;
+    occluded.add(m.name);
+    const twin = m.name.replace(/^[LR]_/, (side) => (side === 'L_' ? 'R_' : 'L_'));
+    if (names.has(twin)) occluded.add(twin);
+  }
+  return [...occluded].sort();
 }

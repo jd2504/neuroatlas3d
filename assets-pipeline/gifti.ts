@@ -73,10 +73,27 @@ export function loadGiftiShape(filePath: string): Float32Array {
 }
 
 /**
- * Converts approximate MNI RAS millimeter coordinates (X=Right, Y=Anterior, Z=Superior)
- * into normalized Three.js Y-up scene coordinates (1 unit = 100 mm, centered near brain centroid).
- * Note: fsaverage5 cortical surfaces use MNI305 (GIFTI-tagged NIFTI_XFORM_TALAIRACH); schematic
- * shapes are placed in approximate MNI152 mm aligned to the same scene frame.
+ * FreeSurfer's published affine from fsaverage (MNI305) to MNI152 RAS millimetres.
+ * https://surfer.nmr.mgh.harvard.edu/fswiki/CoordinateSystems
+ */
+const MNI305_TO_MNI152 = [
+  [0.9975, -0.0073, 0.0176, -0.0429],
+  [0.0146, 1.0009, -0.0024, 1.5496],
+  [-0.013, -0.0093, 0.9971, 1.184],
+] as const;
+
+export function mni305ToMni152(x: number, y: number, z: number): [number, number, number] {
+  const row = (r: number) => {
+    const m = MNI305_TO_MNI152[r];
+    return m[0] * x + m[1] * y + m[2] * z + m[3];
+  };
+  return [row(0), row(1), row(2)];
+}
+
+/**
+ * Converts MNI152 RAS millimetres (X=Right, Y=Anterior, Z=Superior) into Three.js Y-up scene
+ * coordinates (1 unit = 100 mm, centered near the brain centroid). fsaverage-space surfaces must go
+ * through mni305ToMni152 first, so every structure shares one coordinate space.
  *
  * Scene axes: +X = patient LEFT, +Y = Superior, +Z = Anterior (the glTF "+Z forward" convention).
  * X must be negated: swapping Y and Z alone is a reflection (determinant -1) and mirrors the brain.
