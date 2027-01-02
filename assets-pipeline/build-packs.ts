@@ -763,6 +763,67 @@ async function exportPackGlb(
   };
 }
 
+/**
+ * Exports closed fsaverage5 pial and white hemisphere shells (MNI305 -> MNI152 scene space)
+ * used solely as stencil caps to render cortical grey/white matter contrast when sliced.
+ */
+async function exportCortexCapsGlb(): Promise<number> {
+  const doc = new Document();
+  const buffer = doc.createBuffer();
+  const scene = doc.createScene('cortex_caps');
+  const material = doc.createMaterial('cortex_caps_mat').setBaseColorFactor([1, 1, 1, 1]);
+
+  for (const name of ['pial_left', 'pial_right', 'white_left', 'white_right']) {
+    const surface = loadGiftiSurface(path.join(SOURCES_DIR, `${name}.gii.gz`));
+    const vCount = surface.positions.length / 3;
+    const pos = new Float32Array(vCount * 3);
+    for (let i = 0; i < vCount; i++) {
+      const [sx, sy, sz] = mniMmToScene(
+        ...mni305ToMni152(
+          surface.positions[i * 3],
+          surface.positions[i * 3 + 1],
+          surface.positions[i * 3 + 2],
+        ),
+      );
+      pos[i * 3] = sx;
+      pos[i * 3 + 1] = sy;
+      pos[i * 3 + 2] = sz;
+    }
+
+    const prim = doc
+      .createPrimitive()
+      .setAttribute(
+        'POSITION',
+        doc.createAccessor(`${name}_pos`).setType('VEC3').setArray(pos).setBuffer(buffer),
+      )
+      .setIndices(
+        doc
+          .createAccessor(`${name}_idx`)
+          .setType('SCALAR')
+          .setArray(new Uint16Array(surface.indices))
+          .setBuffer(buffer),
+      )
+      .setMaterial(material);
+
+    scene.addChild(doc.createNode(name).setMesh(doc.createMesh(name).addPrimitive(prim)));
+  }
+
+  await doc.transform(
+    meshopt({
+      encoder: MeshoptEncoder,
+      level: 'medium',
+    }),
+  );
+
+  const io = new NodeIO()
+    .registerExtensions([EXTMeshoptCompression, KHRMeshQuantization])
+    .registerDependencies({ 'meshopt.encoder': MeshoptEncoder });
+
+  const glbBytes = await io.writeBinary(doc);
+  fs.writeFileSync(path.join(OUT_DIR, 'cortex_caps.glb'), glbBytes);
+  return glbBytes.byteLength;
+}
+
 async function main() {
   await Promise.all([MeshoptEncoder.ready, MeshoptSimplifier.ready]);
   fs.mkdirSync(OUT_DIR, { recursive: true });
@@ -790,6 +851,9 @@ async function main() {
     await exportPackGlb('vasculature', 'Cerebral Vasculature', 'deep', true, buildVasculaturePack(), focusMap),
   ];
 
+  const capsBytes = await exportCortexCapsGlb();
+  console.log(`Generated cortex_caps.glb (pial/white stencil shells): ${(capsBytes / 1024).toFixed(1)} KB`);
+
   const manifest: AtlasManifest = {
     schemaVersion: '2.0.0',
     coordinateSpace: 'MNI152_RAS_NORMALIZED',
@@ -805,6 +869,7 @@ async function main() {
   // Content hash used in model URLs, so a rebuilt model is never served from an old cache
   const hash = createHash('sha256');
   for (const p of packs) hash.update(fs.readFileSync(path.join(OUT_DIR, `${p.id}.glb`)));
+  hash.update(fs.readFileSync(path.join(OUT_DIR, 'cortex_caps.glb')));
   const version = hash.digest('hex').slice(0, 12);
   fs.writeFileSync(VERSION_OUT, `${JSON.stringify({ version }, null, 2)}\n`);
 

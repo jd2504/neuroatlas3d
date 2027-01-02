@@ -58,9 +58,9 @@ Key directories:
 - **Geometry sources**: `src/data/generatedGeometrySource.json` marks each shape `atlas` (115), `template` (23, outlined by `assets-pipeline/derive_atlas_geometry.py`, not expert-validated) or `schematic` (41). Schematic vessels, nerves and tracts are fitted to the template by `fitCentreLine`; `modelAssets.test.ts` checks that placement.
 - **Coordinate space**: everything is MNI152 mm. fsaverage-space surfaces must go through `mni305ToMni152` before `mniMmToScene`.
 - **Clinical content audit**: The original 155 structures were audited in PR #10, with 119 unique FMA IDs verified live via EMBL-EBI OLS4 API, verified StatPearls citations added, clinical/synonym errors fixed, venous sinus UI labels fixed, and quiz anti-leak guards enforced. The 24 thalamic entries added in PR #11 have checked FMA IDs and cited sources, but have not had that content audit. Independent medical-faculty sign-off and replacing combined-mesh entries (e.g., aqueduct + 4th ventricle, bilateral STN) remain optional future polish.
-- **Slice fidelity**: the slice list is exact (mesh extents) and closed structures get cut faces in their own color. Cortical parcels are open patches, so grey/white matter is still not drawn on the cut.
-- **FSRS fidelity**: `src/lib/fsrs.ts` is a compact FSRS-inspired scheduler rather than full FSRS parameters.
-- **External fonts**: `IBM Plex Sans` & `JetBrains Mono` are loaded from Google Fonts in `index.html` (check offline fallback appearance).
+- **Slice fidelity**: the slice list is exact (mesh extents), closed structures get cut faces in their own color, and solid cortical hemispheres render grey/white matter cut contrast via lazy-loaded `public/models/cortex_caps.glb` (`fsaverage5` pial/white shells, `CortexCutCaps.tsx`).
+- **FSRS scheduler**: `src/lib/fsrs.ts` uses published `ts-fsrs` (`FSRS-6.0`, MIT, deterministic day-level scheduling) with full `FsrsCardState` backward compatibility.
+- **Offline fonts**: `IBM Plex Sans` and `JetBrains Mono` are self-hosted via `@fontsource/*` (`OFL-1.1`) and precached offline in `dist/sw.js` (no external Google Fonts requests).
 - **Native QA gap**: iOS and Android shells and real-device v1->v2 saved-view migration have not yet been verified on physical devices.
 
 ## Common Commands

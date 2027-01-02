@@ -105,10 +105,51 @@ describe('Model surfaces', () => {
       'deep_nuclei',
       'white_matter',
       'vasculature',
+      'cortex_caps',
     ]) {
       hash.update(fs.readFileSync(path.join(MODEL_DIR, `${pack}.glb`)));
     }
     expect(hash.digest('hex').slice(0, 12)).toBe(modelVersion.version);
+  });
+
+  it('ships watertight outward-facing pial and white shells for cortical grey/white cut contrast', async () => {
+    const { NodeIO } = await import('@gltf-transform/core');
+    const { EXTMeshoptCompression, KHRMeshQuantization } = await import('@gltf-transform/extensions');
+    const { MeshoptDecoder } = await import('meshoptimizer');
+    await MeshoptDecoder.ready;
+    const io = new NodeIO()
+      .registerExtensions([EXTMeshoptCompression, KHRMeshQuantization])
+      .registerDependencies({ 'meshopt.decoder': MeshoptDecoder });
+    const doc = await io.read(path.join(MODEL_DIR, 'cortex_caps.glb'));
+    const volumes: Record<string, number> = {};
+    for (const node of doc.getRoot().listNodes()) {
+      const prim = node.getMesh()!.listPrimitives()[0];
+      const pos = prim.getAttribute('POSITION')!.getArray()!;
+      const idx = prim.getIndices()!.getArray()!;
+      const tris = new Float32Array(idx.length * 3);
+      const edgeCount = new Map<string, number>();
+      for (let i = 0; i < idx.length; i += 3) {
+        const a = idx[i];
+        const b = idx[i + 1];
+        const c = idx[i + 2];
+        for (let k = 0; k < 3; k++) {
+          tris[i * 3 + k] = pos[a * 3 + k];
+          tris[i * 3 + 3 + k] = pos[b * 3 + k];
+          tris[i * 3 + 6 + k] = pos[c * 3 + k];
+        }
+        for (const [u, w] of [[a, b], [b, c], [c, a]]) {
+          const key = u < w ? `${u}:${w}` : `${w}:${u}`;
+          edgeCount.set(key, (edgeCount.get(key) ?? 0) + 1);
+        }
+      }
+      expect([...edgeCount.values()].filter((n) => n !== 2), node.getName()).toHaveLength(0);
+      const vol = signedVolume({ name: node.getName(), pack: 'cortex', tris, center: [0, 0, 0] });
+      expect(vol, node.getName()).toBeGreaterThan(0);
+      volumes[node.getName()] = vol;
+    }
+    expect(Object.keys(volumes).sort()).toEqual(['pial_left', 'pial_right', 'white_left', 'white_right']);
+    expect(volumes.white_left).toBeLessThan(volumes.pial_left);
+    expect(volumes.white_right).toBeLessThan(volumes.pial_right);
   });
 
   it('keeps every highlighted quiz target in view, ghosting its surroundings where needed', () => {

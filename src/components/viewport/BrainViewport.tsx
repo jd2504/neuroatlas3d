@@ -8,6 +8,7 @@ import { DEFAULT_CAMERA, useAtlasStore } from '../../store/useAtlasStore';
 import modelVersion from '../../data/generatedModelVersion.json';
 import type { AtlasManifest, PackId } from '../../types/anatomy';
 import { BrainPackMesh } from './BrainPackMesh';
+import { CortexCutCaps } from './CortexCutCaps';
 
 /** The content hash changes with the models, so caches can never pair old models with new code. */
 const versionedUrl = (file: string) => `${file}?v=${modelVersion.version}`;
@@ -213,6 +214,12 @@ function BrainScene() {
         ))}
       </group>
 
+      <CortexCutCaps
+        fileUrl={versionedUrl('/models/cortex_caps.glb')}
+        clipPlane={clipPlane}
+        sliceAxis={sliceAxis}
+        sliceOffset={sliceOffset}
+      />
       <SlicePlaneFrame plane={clipPlane} />
       <CameraRig />
     </>

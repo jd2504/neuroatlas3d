@@ -2,7 +2,7 @@
   "schemaVersion": "2.0.0",
   "coordinateSpace": "MNI152_RAS_NORMALIZED",
   "coordinateSpaceNote": "All structures share MNI152 (2009 nonlinear asymmetric) millimetres. fsaverage5 cortex and ENIGMA subcortical surfaces are moved from MNI305 with the FreeSurfer affine; THOMAS, ATAG and CerebrA labels are native to MNI152; schematic vessels, nerves and tracts are placed by hand and fitted to the template. Mapped via mniMmToScene (+X patient Left, +Y Superior, +Z Anterior; 1 unit = 100 mm).",
-  "generatedAt": "2027-01-02T12:45:32.481Z",
+  "generatedAt": "2027-01-02T13:41:48.136Z",
   "packs": [
     {
       "id": "cortex",
