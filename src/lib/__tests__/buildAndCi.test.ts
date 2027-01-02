@@ -24,6 +24,7 @@ const ALLOWED_PERMISSIVE_LICENSES = new Set([
   'CC-BY-3.0',
   'WTFPL',
   'PSF-2.0',
+  'OFL-1.1',
 ]);
 
 function isPermissiveSpdx(expr: string): boolean {

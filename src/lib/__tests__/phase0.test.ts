@@ -10,7 +10,8 @@ import { CURATED_VIEWS } from '../../data/curatedViews';
 import { NEURAL_PATHWAYS, getPathwaysForStructure } from '../../data/pathways';
 import { resolveStructureColor } from '../colorPalettes';
 import { hasFeatureAccess } from '../entitlements';
-import { createInitialCard, scheduleFsrsCard } from '../fsrs';
+import { createEmptyCard, fsrs } from 'ts-fsrs';
+import { createInitialCard, formatIntervalPreview, scheduleFsrsCard } from '../fsrs';
 import { evaluateAnatomyAnswer, generateSmartDistractors } from '../fuzzyMatch';
 import { findStructuresNearSlice, formatMniSliceCoordinate } from '../sliceUtils';
 import type { AtlasManifest } from '../../types/anatomy';
@@ -93,6 +94,52 @@ describe('FSRS Spaced Repetition Scheduler', () => {
     expect(c2.stability).toBeGreaterThan(c1.stability);
     expect(c3.stability).toBeLessThan(c2.stability);
     expect(c3.lapses).toBe(1);
+  });
+
+  it('schedules legacy saved cards without correctStreak cleanly via ts-fsrs within backup bounds', () => {
+    const day = 24 * 60 * 60 * 1000;
+    const t0 = 1_700_000_000_000;
+    const legacy = {
+      structureId: 'L_deep_thalamus',
+      stability: 3.5,
+      difficulty: 5.2,
+      reps: 1,
+      lapses: 0,
+      dueAt: t0 + 3 * day,
+      lastReviewedAt: t0,
+    };
+    const next = scheduleFsrsCard(legacy, 3, legacy.dueAt);
+    expect(next.reps).toBe(2);
+    expect(next.correctStreak).toBe(2);
+    expect(next.stability).toBeGreaterThan(legacy.stability);
+    expect(next.stability).toBeLessThanOrEqual(3650);
+    expect(next.difficulty).toBeGreaterThanOrEqual(1);
+    expect(next.difficulty).toBeLessThanOrEqual(10);
+    expect(next.dueAt).toBeGreaterThan(legacy.dueAt);
+  });
+
+  it('schedules and previews a card whose last review is dated in the future', () => {
+    const day = 24 * 60 * 60 * 1000;
+    const now = 1_700_000_000_000;
+    const ahead = scheduleFsrsCard(createInitialCard('L_deep_thalamus', now), 3, now + 5 * day);
+    for (const rating of [1, 2, 3, 4] as const) {
+      expect(scheduleFsrsCard(ahead, rating, now).dueAt).toBeGreaterThan(now);
+      expect(formatIntervalPreview(ahead, rating, now)).toMatch(/^\d+(d|mo)$/);
+    }
+  });
+
+  it('matches ts-fsrs intervals over a repeatedly missed card', () => {
+    const lib = fsrs({ enable_fuzz: false, enable_short_term: false, maximum_interval: 3650 });
+    let now = 1_700_000_000_000;
+    let ours = createInitialCard('L_deep_thalamus', now);
+    let theirs = createEmptyCard(new Date(now));
+    for (const rating of [1, 1, 1, 3, 3, 1, 3, 3, 3] as const) {
+      ours = scheduleFsrsCard(ours, rating, now);
+      theirs = lib.next(theirs, new Date(now), rating).card;
+      expect(ours.dueAt).toBe(theirs.due.getTime());
+      expect(ours.stability).toBeCloseTo(theirs.stability, 6);
+      now = ours.dueAt;
+    }
   });
 });
 

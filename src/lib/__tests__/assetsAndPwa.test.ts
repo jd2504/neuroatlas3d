@@ -62,6 +62,8 @@ describe('Phase 3 M2 — PWA & Native Icons + Splash Screens', () => {
     expect(html).toContain('href="/icons/favicon-32x32.png"');
     expect(html).toContain('href="/icons/apple-touch-icon.png"');
     expect(html).toContain('apple-mobile-web-app-capable');
+    expect(html).not.toContain('fonts.googleapis.com');
+    expect(html).not.toContain('fonts.gstatic.com');
   });
 
   it('provides public/sw.js v4 with icon/manifest caching, manifest reload, and offline navigation fallback', () => {
@@ -74,7 +76,15 @@ describe('Phase 3 M2 — PWA & Native Icons + Splash Screens', () => {
     expect(sw).toContain("req.mode === 'navigate'");
   });
 
-  it('saves every script and model for offline use on the first visit and busts BUILD_ID when manifest.json changes', () => {
+  it('ships the verbatim OFL text for each bundled font', () => {
+    for (const font of ['ibm-plex-sans', 'jetbrains-mono']) {
+      expect(readFileSync(resolve(ROOT, `public/licenses/${font}-OFL.txt`), 'utf8')).toBe(
+        readFileSync(resolve(ROOT, `node_modules/@fontsource/${font}/LICENSE`), 'utf8'),
+      );
+    }
+  });
+
+  it('saves every script, font, and model for offline use on the first visit and busts BUILD_ID when manifest.json changes', () => {
     const dist = mkdtempSync(join(tmpdir(), 'neuroatlas-dist-'));
     try {
       mkdirSync(join(dist, 'assets'));
@@ -83,6 +93,7 @@ describe('Phase 3 M2 — PWA & Native Icons + Splash Screens', () => {
       writeFileSync(join(dist, 'index.html'), '<html></html>');
       writeFileSync(join(dist, 'assets/index-abc.js'), 'console.log(1);');
       writeFileSync(join(dist, 'assets/index-abc.css'), '');
+      writeFileSync(join(dist, 'assets/ibm-plex-sans-latin-400-normal-abc.woff2'), 'woff2');
       writeFileSync(join(dist, 'models/cortex.glb'), 'glb');
       writeFileSync(join(dist, 'models/manifest.json'), '{"v":1}');
       writeFileSync(join(dist, 'sw.js'), readFileSync(resolve(ROOT, 'public/sw.js')));
@@ -92,6 +103,7 @@ describe('Phase 3 M2 — PWA & Native Icons + Splash Screens', () => {
       for (const url of [
         '/assets/index-abc.js',
         '/assets/index-abc.css',
+        '/assets/ibm-plex-sans-latin-400-normal-abc.woff2',
         `/models/cortex.glb?v=${modelVersion.version}`,
         `/models/manifest.json?v=${modelVersion.version}`,
       ]) {

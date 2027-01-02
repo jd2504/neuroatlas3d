@@ -91,6 +91,7 @@ jobs:
             'MIT', 'MIT-0', 'ISC', 'Apache-2.0', 'BSD-2-Clause', 'BSD-3-Clause',
             'BSD-3-Clause-Clear', '0BSD', 'CC0-1.0', 'Unlicense', 'BlueOak-1.0.0',
             'Zlib', 'Python-2.0', 'CC-BY-4.0', 'CC-BY-3.0', 'WTFPL', 'PSF-2.0',
+            'OFL-1.1',
           ]);
 
           function isPermissiveSpdx(expr) {
