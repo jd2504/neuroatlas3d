@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { useThree, type ThreeEvent } from '@react-three/fiber';
+import { useThree, type ThreeElements, type ThreeEvent } from '@react-three/fiber';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'meshoptimizer';
 import { STRUCTURE_BY_MESH_NODE } from '../../data/atlasCatalog';
@@ -8,17 +8,18 @@ import { resolveStructureColor } from '../../lib/colorPalettes';
 import { triggerSelectionHaptic } from '../../lib/haptics';
 import { isPinnedMode, needsGhostedSurroundings } from '../../lib/studyLogic';
 import { raycastVisiblePart } from '../../lib/clippedRaycast';
+import {
+  STENCIL_CORTEX_BIT,
+  STENCIL_COUNT_MASK,
+  leavesGapInWhiteMatter,
+  raycastCutFace,
+  showsCorticalCut,
+} from '../../lib/cutFaces';
 import { CAP_ORDER, getCapPose, isCutByPlane } from '../../lib/sliceUtils';
 import { useAtlasStore } from '../../store/useAtlasStore';
 import type { AtlasStructure, LayerVisibilityMode, PackId } from '../../types/anatomy';
+import { type LoadedMeshEntry, packGeometryCache } from './packGeometry';
 
-interface LoadedMeshEntry {
-  nodeName: string;
-  geometry: THREE.BufferGeometry;
-  structure: AtlasStructure;
-}
-
-const packGeometryCache = new Map<PackId, LoadedMeshEntry[]>();
 let meshoptReadyPromise: Promise<void> | null = null;
 
 function ensureMeshoptReady(): Promise<void> {
@@ -91,10 +92,13 @@ interface SingleAnatomyMeshProps {
   clipPlane: THREE.Plane | null;
   /** Where to draw the cut face, or null when the slice plane misses this structure. */
   capPose: ReturnType<typeof getCapPose>;
+  /** Mark this structure's place in the white matter when it is not drawn solid. */
+  marksGap: boolean;
 }
 
 interface MaterialBundle {
   cap: THREE.MeshStandardMaterial;
+  gap: THREE.MeshBasicMaterial;
   solid: THREE.MeshStandardMaterial;
   stencilBack: THREE.MeshBasicMaterial;
   stencilFront: THREE.MeshBasicMaterial;
@@ -128,6 +132,7 @@ function createMaterialBundle(
       depthWrite: false,
       side: THREE.BackSide,
       stencilWrite: true,
+      stencilWriteMask: STENCIL_COUNT_MASK,
       stencilRef: 0,
       stencilFunc: THREE.AlwaysStencilFunc,
       stencilFail: THREE.IncrementWrapStencilOp,
@@ -139,6 +144,7 @@ function createMaterialBundle(
       depthWrite: false,
       side: THREE.FrontSide,
       stencilWrite: true,
+      stencilWriteMask: STENCIL_COUNT_MASK,
       stencilRef: 0,
       stencilFunc: THREE.AlwaysStencilFunc,
       stencilFail: THREE.DecrementWrapStencilOp,
@@ -157,8 +163,25 @@ function createMaterialBundle(
       polygonOffsetFactor: 0,
       polygonOffsetUnits: -4 * (CAP_ORDER[structure.meshNode] ?? 0),
       stencilWrite: true,
+      stencilWriteMask: STENCIL_COUNT_MASK,
+      stencilFuncMask: STENCIL_COUNT_MASK,
       stencilRef: 0,
       stencilFunc: THREE.NotEqualStencilFunc,
+      stencilFail: THREE.ZeroStencilOp,
+      stencilZFail: THREE.ZeroStencilOp,
+      stencilZPass: THREE.ZeroStencilOp,
+    }),
+    // Painted over the white matter, and only there, where a structure is hidden or ghosted
+    gap: new THREE.MeshBasicMaterial({
+      side: THREE.DoubleSide,
+      polygonOffset: true,
+      polygonOffsetFactor: 0,
+      polygonOffsetUnits: 8,
+      stencilWrite: true,
+      stencilWriteMask: STENCIL_COUNT_MASK,
+      stencilFuncMask: STENCIL_CORTEX_BIT | 1,
+      stencilRef: STENCIL_CORTEX_BIT | 1,
+      stencilFunc: THREE.EqualStencilFunc,
       stencilFail: THREE.ZeroStencilOp,
       stencilZFail: THREE.ZeroStencilOp,
       stencilZPass: THREE.ZeroStencilOp,
@@ -168,6 +191,8 @@ function createMaterialBundle(
 }
 
 const CAP_GEOMETRY = new THREE.PlaneGeometry(1, 1);
+/** Fill for a hidden structure's place in the cut: near the background, so it reads as absent. */
+const GAP_COLOR = '#111722';
 
 function SingleAnatomyMesh({
   entry,
@@ -177,6 +202,7 @@ function SingleAnatomyMesh({
   isStudyPinned,
   clipPlane,
   capPose,
+  marksGap,
 }: SingleAnatomyMeshProps) {
   const { structure, geometry } = entry;
   const shadingMode = useAtlasStore((s) => s.shadingMode);
@@ -198,6 +224,8 @@ function SingleAnatomyMesh({
     const bundle = matsRef.current;
     bundle.solid.color.set(baseColor);
     bundle.cap.color.set(baseColor);
+    bundle.gap.color.set(GAP_COLOR);
+    if (effectiveMode === 'ghost') bundle.gap.color.lerp(new THREE.Color(baseColor), 0.14);
     if (isStudyPinned) {
       bundle.solid.emissive.set('#2dd4bf');
       bundle.solid.emissiveIntensity = 0.52;
@@ -226,13 +254,14 @@ function SingleAnatomyMesh({
       bundle.ghost.uniforms.uClipConstant.value = clipPlane.constant;
     }
     invalidate();
-  }, [baseColor, ghostOpacity, isSelected, isHovered, isStudyPinned, clipPlane, invalidate]);
+  }, [baseColor, effectiveMode, ghostOpacity, isSelected, isHovered, isStudyPinned, clipPlane, invalidate]);
 
   useEffect(() => {
     const bundle = matsRef.current;
     return () => {
       bundle.solid.dispose();
       bundle.cap.dispose();
+      bundle.gap.dispose();
       bundle.stencilBack.dispose();
       bundle.stencilFront.dispose();
       bundle.ghost.dispose();
@@ -246,17 +275,63 @@ function SingleAnatomyMesh({
     [clipPlane],
   );
 
-  if (effectiveMode === 'hidden') return null;
+  const paintOrder = CAP_ORDER[structure.meshNode] ?? 0;
+  const capRaycast = useCallback(
+    function (this: THREE.Mesh, raycaster: THREE.Raycaster, intersects: THREE.Intersection[]) {
+      raycastCutFace(this, geometry, paintOrder + 2, raycaster, intersects);
+    },
+    [geometry, paintOrder],
+  );
 
-  if (effectiveMode === 'ghost') {
+  /** Two counting passes and a face, drawn over the slice plane where it cuts this structure. */
+  const renderCutFace = (
+    order: number,
+    step: number,
+    material: THREE.Material,
+    faceProps: Partial<ThreeElements['mesh']>,
+  ) =>
+    capPose && (
+      <>
+        <mesh
+          geometry={geometry}
+          material={materials.stencilBack}
+          renderOrder={order}
+          raycast={noopRaycast}
+        />
+        <mesh
+          geometry={geometry}
+          material={materials.stencilFront}
+          renderOrder={order}
+          raycast={noopRaycast}
+        />
+        <mesh
+          geometry={CAP_GEOMETRY}
+          material={material}
+          position={capPose.position}
+          rotation={capPose.rotation}
+          scale={capPose.scale}
+          renderOrder={order + step}
+          {...faceProps}
+        />
+      </>
+    );
+
+  if (effectiveMode !== 'solid') {
     return (
-      <mesh
-        name={structure.meshNode}
-        geometry={geometry}
-        material={materials.ghost}
-        renderOrder={10}
-        raycast={noopRaycast}
-      />
+      <group>
+        {effectiveMode === 'ghost' && (
+          <mesh
+            name={structure.meshNode}
+            geometry={geometry}
+            material={materials.ghost}
+            renderOrder={10}
+            raycast={noopRaycast}
+          />
+        )}
+        {/* After the cortical faces (2-9) and before every solid cut face (20+) */}
+        {marksGap &&
+          renderCutFace(10 + paintOrder * 0.05, 0.02, materials.gap, { raycast: noopRaycast })}
+      </group>
     );
   }
 
@@ -287,8 +362,6 @@ function SingleAnatomyMesh({
     }
   };
 
-  const capOrder = 20 + (CAP_ORDER[structure.meshNode] ?? 0) * 3;
-
   return (
     <group>
       <mesh
@@ -303,32 +376,15 @@ function SingleAnatomyMesh({
         onPointerOver={handlePointerOver}
         onPointerOut={handlePointerOut}
       />
-      {/* Closed shapes get a solid cut face; cortical parcels are open patches and cannot be capped */}
-      {capPose && structure.pack !== 'cortex' && (
-        <>
-          <mesh
-            geometry={geometry}
-            material={materials.stencilBack}
-            renderOrder={capOrder}
-            raycast={noopRaycast}
-          />
-          <mesh
-            geometry={geometry}
-            material={materials.stencilFront}
-            renderOrder={capOrder}
-            raycast={noopRaycast}
-          />
-          <mesh
-            geometry={CAP_GEOMETRY}
-            material={materials.cap}
-            position={capPose.position}
-            rotation={capPose.rotation}
-            scale={capPose.scale}
-            renderOrder={capOrder + 1}
-            raycast={noopRaycast}
-          />
-        </>
-      )}
+      {/* Closed shapes get a solid cut face; the cortical one is drawn by CortexCutCaps */}
+      {structure.pack !== 'cortex' &&
+        renderCutFace(20 + paintOrder * 3, 1, materials.cap, {
+          raycast: capRaycast,
+          onClick: handleClick,
+          onDoubleClick: handleDoubleClick,
+          onPointerOver: handlePointerOver,
+          onPointerOut: handlePointerOut,
+        })}
     </group>
   );
 }
@@ -356,6 +412,9 @@ export function BrainPackMesh({ packId, fileUrl, clipPlane }: BrainPackMeshProps
   const studyOpen = useAtlasStore((s) => s.studyOpen);
   const studyMode = useAtlasStore((s) => s.studyMode);
   const studyTargetId = useAtlasStore((s) => s.studyTargetId);
+  const corticalCutShown = useAtlasStore(
+    (s) => showsCorticalCut(s, 'left') || showsCorticalCut(s, 'right'),
+  );
   const setPackLoading = useAtlasStore((s) => s.setPackLoading);
   const markPackLoaded = useAtlasStore((s) => s.markPackLoaded);
 
@@ -470,6 +529,7 @@ export function BrainPackMesh({ packId, fileUrl, clipPlane }: BrainPackMeshProps
             isHovered={hoveredId === structure.id}
             isStudyPinned={isStudyPinned}
             clipPlane={clipPlane}
+            marksGap={corticalCutShown && leavesGapInWhiteMatter(structure)}
             capPose={
               isCutByPlane(structure.meshNode, sliceAxis, sliceOffset)
                 ? getCapPose(structure.meshNode, sliceAxis, sliceOffset)

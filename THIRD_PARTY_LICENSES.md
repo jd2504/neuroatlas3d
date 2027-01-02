@@ -7,7 +7,7 @@ NeuroAtlas 3D uses only commercially permissive (non-copyleft, non-ShareAlike) n
 ### Nilearn `fsaverage5` Cortical Surfaces & Sulcal Maps
 - **Source**: https://github.com/nilearn/nilearn (`nilearn/datasets/data/fsaverage5`)
 - **License**: BSD-3-Clause (https://github.com/nilearn/nilearn/blob/main/LICENSE)
-- **Files used**: `pial_left.gii.gz`, `pial_right.gii.gz`, `sulc_left.gii.gz`, `sulc_right.gii.gz`
+- **Files used**: `pial_left.gii.gz`, `pial_right.gii.gz`, `white_left.gii.gz`, `white_right.gii.gz`, `sulc_left.gii.gz`, `sulc_right.gii.gz`
 - **Citations**:
   - Nilearn contributors, *Nilearn*, DOI: `10.5281/zenodo.8397156`; paper DOI: `10.3389/fninf.2014.00014` (*Frontiers in Neuroinformatics*, 2014).
   - Fischl, B., Sereno, M.I., Tootell, R.B.H., & Dale, A.M. (1999). *High-resolution intersubject averaging and a coordinate system for the cortical surface.* Human Brain Mapping, 8(4), 272–284. https://doi.org/10.1002/(SICI)1097-0193(1999)8:4<272::AID-HBM10>3.0.CO;2-4

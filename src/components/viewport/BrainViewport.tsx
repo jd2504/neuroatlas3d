@@ -4,10 +4,12 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import { ATLAS_STRUCTURES } from '../../data/atlasCatalog';
+import { leavesGapInWhiteMatter, showsCorticalCut } from '../../lib/cutFaces';
 import { DEFAULT_CAMERA, useAtlasStore } from '../../store/useAtlasStore';
 import modelVersion from '../../data/generatedModelVersion.json';
 import type { AtlasManifest, PackId } from '../../types/anatomy';
 import { BrainPackMesh } from './BrainPackMesh';
+import { CortexCutCaps } from './CortexCutCaps';
 
 /** The content hash changes with the models, so caches can never pair old models with new code. */
 const versionedUrl = (file: string) => `${file}?v=${modelVersion.version}`;
@@ -179,14 +181,23 @@ function BrainScene() {
     invalidate();
   }, [layers, systems, clipPlane, invalidate]);
 
+  const corticalCutShown = useAtlasStore(
+    (s) => showsCorticalCut(s, 'left') || showsCorticalCut(s, 'right'),
+  );
+
   const packsToMount = useMemo(() => {
     const entries = manifest?.packs ?? FALLBACK_PACKS;
     return entries.filter((pack) => {
       // Mount pack only when at least one structure in that pack is requested (true on-demand lazy loading)
       const structuresInPack = ATLAS_STRUCTURES.filter((s) => s.pack === pack.id);
-      return structuresInPack.some((s) => layers[s.layer] !== 'hidden' && systems[s.system]);
+      return structuresInPack.some(
+        (s) =>
+          (layers[s.layer] !== 'hidden' && systems[s.system]) ||
+          // A hidden nucleus still marks its place in the white matter
+          (corticalCutShown && leavesGapInWhiteMatter(s)),
+      );
     });
-  }, [manifest, layers, systems]);
+  }, [manifest, layers, systems, corticalCutShown]);
 
   return (
     <>
@@ -213,6 +224,12 @@ function BrainScene() {
         ))}
       </group>
 
+      <CortexCutCaps
+        fileUrl={versionedUrl('/models/cortex_caps.glb')}
+        clipPlane={clipPlane}
+        sliceAxis={sliceAxis}
+        sliceOffset={sliceOffset}
+      />
       <SlicePlaneFrame plane={clipPlane} />
       <CameraRig />
     </>
