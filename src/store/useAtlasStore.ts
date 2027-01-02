@@ -871,7 +871,8 @@ export const useAtlasStore = create<AtlasStoreState>((set, get) => ({
     const snapshot = state.restoreSnapshot ?? captureSnapshot(state);
     set({
       layers: { ...view.layers },
-      systems: { ...view.systems },
+      // Views saved before the thalamic nuclei existed have no entry for them
+      systems: { ...view.systems, thalamic_nuclei: view.systems.thalamic_nuclei ?? false },
       hemispheres: { ...view.hemispheres },
       shadingMode: view.shadingMode ?? state.shadingMode,
       sliceAxis: view.sliceAxis,

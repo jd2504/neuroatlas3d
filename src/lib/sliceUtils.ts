@@ -27,19 +27,36 @@ export function formatMniSliceCoordinate(axis: SliceAxis, offset: number): strin
   return `${label} = ${mm >= 0 ? '+' : ''}${mm} mm (MNI152)`;
 }
 
-/** Scene-space extent of each shipped mesh: [minX, minY, minZ, maxX, maxY, maxZ]. */
+/** Scene-space extent of each shipped mesh: [minX, minY, minZ, maxX, maxY, maxZ, mean cross-section]. */
 const BOUNDS = bounds as Record<string, number[]>;
 
 /**
- * Draw order for cut faces: larger structures first, so a nucleus inside another structure is
- * painted on top of it.
+ * Draw order for cut faces: thick structures first, so nuclei and long thin tracts are painted on
+ * top of whatever they run through (the corticospinal tract inside the pons, for example).
  */
 export const CAP_ORDER: Record<string, number> = Object.fromEntries(
   Object.entries(BOUNDS)
-    .map(([node, b]) => [node, (b[3] - b[0]) * (b[4] - b[1]) * (b[5] - b[2])] as const)
-    .sort((a, b) => b[1] - a[1])
+    .sort(([, a], [, b]) => b[6] - a[6])
     .map(([node], i) => [node, i]),
 );
+
+const CAP_ROTATION: Record<Exclude<SliceAxis, 'none'>, [number, number, number]> = {
+  sagittal: [0, Math.PI / 2, 0],
+  axial: [-Math.PI / 2, 0, 0],
+  coronal: [0, 0, 0],
+};
+
+/** Places a unit square over just the part of the slice plane that one structure can fill. */
+export function getCapPose(meshNode: string, axis: SliceAxis, offset: number) {
+  const b = BOUNDS[meshNode];
+  if (axis === 'none' || !b) return null;
+  const size = [0, 1, 2].map((k) => b[k + 3] - b[k] + 0.01);
+  const position = [0, 1, 2].map((k) => (b[k] + b[k + 3]) / 2) as [number, number, number];
+  position[axis === 'sagittal' ? 0 : axis === 'axial' ? 1 : 2] = sliceOffsetToScene(axis, offset);
+  const scale: [number, number, number] =
+    axis === 'sagittal' ? [size[2], size[1], 1] : axis === 'axial' ? [size[0], size[2], 1] : [size[0], size[1], 1];
+  return { position, rotation: CAP_ROTATION[axis], scale };
+}
 
 export function isCutByPlane(meshNode: string, axis: SliceAxis, offset: number): boolean {
   const b = BOUNDS[meshNode];

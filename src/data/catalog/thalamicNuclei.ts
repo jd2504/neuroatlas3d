@@ -23,7 +23,9 @@ interface ThalamicSpec {
 /**
  * Twelve labels per side from the THOMAS atlas (Hirai-Jones / Morel nomenclature). THOMAS does not
  * separate VPM, VM, LP, LD, the reticular nucleus or the non-CM intralaminar nuclei, so neither does
- * this atlas. FMA has one ventral lateral nucleus, so VLa and VLp share its ID.
+ * this atlas. FMA has one ventral lateral nucleus, so VLa and VLp share its ID. FMA:62156 (MD) is
+ * labelled "Medial nuclear group of thalamus"; "medial dorsal nucleus of thalamus" is a synonym, and
+ * its subdivisions have separate IDs that THOMAS does not resolve.
  */
 const SPECS: ThalamicSpec[] = [
   {

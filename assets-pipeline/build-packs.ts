@@ -827,7 +827,8 @@ async function main() {
 
   const shipped = await loadPackMeshes(OUT_DIR);
 
-  // Exact extents, so the slice panel can list everything a plane cuts
+  // Exact extents, so the slice panel can list everything a plane cuts, then volume over the longest
+  // side: a mean cross-section that orders the cut faces
   const bounds: Record<string, number[]> = {};
   for (const m of shipped) {
     const lo = [Infinity, Infinity, Infinity];
@@ -836,7 +837,13 @@ async function main() {
       lo[i % 3] = Math.min(lo[i % 3], m.tris[i]);
       hi[i % 3] = Math.max(hi[i % 3], m.tris[i]);
     }
-    bounds[m.name] = [...lo, ...hi].map((v) => Number(v.toFixed(4)));
+    let volume = 0;
+    for (let i = 0; i < m.tris.length; i += 9) {
+      const [a, b, c] = [0, 3, 6].map((o) => new THREE.Vector3().fromArray(m.tris, i + o));
+      volume += a.dot(b.cross(c)) / 6;
+    }
+    const thickness = Math.abs(volume) / Math.max(...hi.map((v, k) => v - lo[k]));
+    bounds[m.name] = [...[...lo, ...hi].map((v) => Number(v.toFixed(4))), Number(thickness.toFixed(6))];
   }
   fs.writeFileSync(BOUNDS_OUT, `${JSON.stringify(byName(bounds))}\n`);
 

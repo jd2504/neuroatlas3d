@@ -17,7 +17,7 @@ import {
   SYSTEM_LABELS,
   searchAtlasStructures,
 } from '../../data/atlasCatalog';
-import { isSchematic } from '../../data/geometrySource';
+import { geometrySuffix, isSchematic } from '../../data/geometrySource';
 import { useAtlasStore } from '../../store/useAtlasStore';
 
 const SCHEMATIC_COUNT = ATLAS_STRUCTURES.filter(isSchematic).length;
@@ -114,7 +114,7 @@ export function TopBar({ searchInputRef }: TopBarProps) {
                     <span className="search-result-name">{item.name}</span>
                     <span className="search-result-meta">
                       {LAYER_LABELS[item.layer]} · {SYSTEM_LABELS[item.system]}
-                      {isSchematic(item) ? ' · Schematic' : ''}
+                      {geometrySuffix(item)}
                       {matchReason ? ` · ${matchReason}` : ''}
                     </span>
                   </span>

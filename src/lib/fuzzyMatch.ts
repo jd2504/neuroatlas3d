@@ -20,25 +20,34 @@ function stripLaterality(text: string): string {
     .trim();
 }
 
-export function levenshteinDistance(a: string, b: string): number {
+let prevRow = new Uint16Array(64);
+let currRow = new Uint16Array(64);
+
+/** Edit distance, or Infinity as soon as it is certain to exceed `limit`. */
+export function levenshteinDistance(a: string, b: string, limit = Infinity): number {
   if (a === b) return 0;
-  if (a.length === 0) return b.length;
-  if (b.length === 0) return a.length;
-
-  const prev = new Array<number>(b.length + 1);
-  const curr = new Array<number>(b.length + 1);
-
-  for (let j = 0; j <= b.length; j++) prev[j] = j;
+  if (Math.abs(a.length - b.length) > limit) return Infinity;
+  if (b.length >= prevRow.length) {
+    prevRow = new Uint16Array(b.length * 2);
+    currRow = new Uint16Array(b.length * 2);
+  }
+  for (let j = 0; j <= b.length; j++) prevRow[j] = j;
 
   for (let i = 1; i <= a.length; i++) {
-    curr[0] = i;
+    const ch = a.charCodeAt(i - 1);
+    let best = i;
+    currRow[0] = i;
     for (let j = 1; j <= b.length; j++) {
-      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
-      curr[j] = Math.min(prev[j] + 1, curr[j - 1] + 1, prev[j - 1] + cost);
+      const cost = ch === b.charCodeAt(j - 1) ? 0 : 1;
+      const d = Math.min(prevRow[j] + 1, currRow[j - 1] + 1, prevRow[j - 1] + cost);
+      currRow[j] = d;
+      if (d < best) best = d;
     }
-    for (let j = 0; j <= b.length; j++) prev[j] = curr[j];
+    if (best > limit) return Infinity;
+    [prevRow, currRow] = [currRow, prevRow];
   }
-  return prev[b.length];
+  const distance = prevRow[b.length];
+  return distance > limit ? Infinity : distance;
 }
 
 export interface FuzzyMatchResult {
@@ -77,16 +86,33 @@ const LABEL_OWNERS = (() => {
   return owners;
 })();
 
-/** More slips than this are never accepted, so longer length gaps need no comparison. */
+/** More slips than this are never accepted. */
 const MAX_TYPOS = 3;
-const SORTED_WORDS = new Map([...LABEL_OWNERS.keys()].map((label) => [label, words(label)]));
 
-/** Edit distance ignoring word order, or Infinity when it must exceed MAX_TYPOS. */
-function typoDistance(answer: string, answerWords: string, label: string): number {
-  const labelWords = SORTED_WORDS.get(label)!;
-  const near = (a: string, b: string) =>
-    Math.abs(a.length - b.length) <= MAX_TYPOS ? levenshteinDistance(a, b) : Infinity;
-  return Math.min(near(answer, label), near(answerWords, labelWords));
+const LABELS = [...LABEL_OWNERS].map(([label, owners]) => ({ label, owners, sorted: words(label) }));
+
+interface NearLabel {
+  label: string;
+  owners: Set<string>;
+  distance: number;
+}
+
+let lastScan: { answer: string; near: NearLabel[] } | null = null;
+
+/** Labels within MAX_TYPOS of the answer, ignoring word order. Does not depend on the target. */
+function labelsNear(answer: string): NearLabel[] {
+  if (lastScan?.answer === answer) return lastScan.near;
+  const sorted = words(answer);
+  const near: NearLabel[] = [];
+  for (const { label, owners, sorted: labelSorted } of LABELS) {
+    const distance = Math.min(
+      levenshteinDistance(answer, label, MAX_TYPOS),
+      levenshteinDistance(sorted, labelSorted, MAX_TYPOS),
+    );
+    if (distance <= MAX_TYPOS) near.push({ label, owners, distance });
+  }
+  lastScan = { answer, near };
+  return near;
 }
 
 /** Roughly one slip per six letters; short names and abbreviations must be exact. */
@@ -117,19 +143,17 @@ export function evaluateAnatomyAnswer(
   });
   if (answer.length < 2) return fail('no_match');
 
-  const answerWords = words(answer);
-  const own = new Set(labelsOf(structure));
   const key = structureKey(structure);
   let ownDistance = Infinity;
   let ownLabel = structure.name;
   let otherDistance = Infinity;
-  for (const [label, owners] of LABEL_OWNERS) {
-    const d = typoDistance(answer, answerWords, label);
-    if (own.has(label) && (d < ownDistance || (d === ownDistance && owners.size === 1))) {
-      ownDistance = d;
+  for (const { label, owners, distance } of labelsNear(answer)) {
+    if (!owners.has(key)) {
+      otherDistance = Math.min(otherDistance, distance);
+    } else if (distance < ownDistance || (distance === ownDistance && owners.size === 1)) {
+      ownDistance = distance;
       ownLabel = label;
     }
-    if (!owners.has(key)) otherDistance = Math.min(otherDistance, d);
   }
 
   if (ownDistance === Infinity) return fail('no_match');

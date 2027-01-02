@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { useThree, type ThreeEvent } from '@react-three/fiber';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -8,7 +8,7 @@ import { resolveStructureColor } from '../../lib/colorPalettes';
 import { triggerSelectionHaptic } from '../../lib/haptics';
 import { isPinnedMode, needsGhostedSurroundings } from '../../lib/studyLogic';
 import { raycastVisiblePart } from '../../lib/clippedRaycast';
-import { CAP_ORDER, isCutByPlane } from '../../lib/sliceUtils';
+import { CAP_ORDER, getCapPose, isCutByPlane } from '../../lib/sliceUtils';
 import { useAtlasStore } from '../../store/useAtlasStore';
 import type { AtlasStructure, LayerVisibilityMode, PackId } from '../../types/anatomy';
 
@@ -89,7 +89,8 @@ interface SingleAnatomyMeshProps {
   isHovered: boolean;
   isStudyPinned: boolean;
   clipPlane: THREE.Plane | null;
-  isCut: boolean;
+  /** Where to draw the cut face, or null when the slice plane misses this structure. */
+  capPose: ReturnType<typeof getCapPose>;
 }
 
 interface MaterialBundle {
@@ -145,11 +146,16 @@ function createMaterialBundle(
       stencilZPass: THREE.DecrementWrapStencilOp,
     }),
     // Fills this structure's own cut face in its own colour, then clears the stencil for the next one
+    // Coplanar faces of different sizes round to slightly different depths, so each is nudged forward
+    // by its paint order to keep the later one on top without striping
     cap: new THREE.MeshStandardMaterial({
       color: new THREE.Color(colorHex),
       roughness: 0.9,
       metalness: 0,
       side: THREE.DoubleSide,
+      polygonOffset: true,
+      polygonOffsetFactor: 0,
+      polygonOffsetUnits: -4 * (CAP_ORDER[structure.meshNode] ?? 0),
       stencilWrite: true,
       stencilRef: 0,
       stencilFunc: THREE.NotEqualStencilFunc,
@@ -161,8 +167,7 @@ function createMaterialBundle(
   };
 }
 
-const CAP_GEOMETRY = new THREE.PlaneGeometry(2.6, 2.6);
-const CAP_FORWARD = new THREE.Vector3(0, 0, 1);
+const CAP_GEOMETRY = new THREE.PlaneGeometry(1, 1);
 
 function SingleAnatomyMesh({
   entry,
@@ -171,7 +176,7 @@ function SingleAnatomyMesh({
   isHovered,
   isStudyPinned,
   clipPlane,
-  isCut,
+  capPose,
 }: SingleAnatomyMeshProps) {
   const { structure, geometry } = entry;
   const shadingMode = useAtlasStore((s) => s.shadingMode);
@@ -241,15 +246,6 @@ function SingleAnatomyMesh({
     [clipPlane],
   );
 
-  const capPose = useMemo(
-    () =>
-      clipPlane && {
-        position: clipPlane.normal.clone().multiplyScalar(-clipPlane.constant),
-        quaternion: new THREE.Quaternion().setFromUnitVectors(CAP_FORWARD, clipPlane.normal),
-      },
-    [clipPlane],
-  );
-
   if (effectiveMode === 'hidden') return null;
 
   if (effectiveMode === 'ghost') {
@@ -291,8 +287,6 @@ function SingleAnatomyMesh({
     }
   };
 
-  // Closed shapes get a solid cut face; cortical parcels are open patches and cannot be capped
-  const useStencilCap = isCut && structure.pack !== 'cortex';
   const capOrder = 20 + (CAP_ORDER[structure.meshNode] ?? 0) * 3;
 
   return (
@@ -309,7 +303,8 @@ function SingleAnatomyMesh({
         onPointerOver={handlePointerOver}
         onPointerOut={handlePointerOut}
       />
-      {useStencilCap && capPose && (
+      {/* Closed shapes get a solid cut face; cortical parcels are open patches and cannot be capped */}
+      {capPose && structure.pack !== 'cortex' && (
         <>
           <mesh
             geometry={geometry}
@@ -327,7 +322,8 @@ function SingleAnatomyMesh({
             geometry={CAP_GEOMETRY}
             material={materials.cap}
             position={capPose.position}
-            quaternion={capPose.quaternion}
+            rotation={capPose.rotation}
+            scale={capPose.scale}
             renderOrder={capOrder + 1}
             raycast={noopRaycast}
           />
@@ -474,7 +470,11 @@ export function BrainPackMesh({ packId, fileUrl, clipPlane }: BrainPackMeshProps
             isHovered={hoveredId === structure.id}
             isStudyPinned={isStudyPinned}
             clipPlane={clipPlane}
-            isCut={isCutByPlane(structure.meshNode, sliceAxis, sliceOffset)}
+            capPose={
+              isCutByPlane(structure.meshNode, sliceAxis, sliceOffset)
+                ? getCapPose(structure.meshNode, sliceAxis, sliceOffset)
+                : null
+            }
           />
         );
       })}

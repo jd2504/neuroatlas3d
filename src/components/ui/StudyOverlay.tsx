@@ -21,7 +21,7 @@ import {
 } from '../../data/atlasCatalog';
 import { createInitialCard, formatIntervalPreview } from '../../lib/fsrs';
 import { evaluateAnatomyAnswer, generateSmartDistractors } from '../../lib/fuzzyMatch';
-import { SCHEMATIC_NOTE, isSchematic } from '../../data/geometrySource';
+import { GEOMETRY_LABELS, geometryKind, geometryNote } from '../../data/geometrySource';
 import {
   MASTERY_STREAK,
   formatSafeStudyHint,
@@ -477,9 +477,10 @@ export function StudyOverlay() {
           </div>
         )}
 
-        {!questionOpen && isSchematic(target) && (
+        {!questionOpen && geometryKind(target) !== 'atlas' && (
           <p className="schematic-note">
-            <span className="schematic-tag">Schematic</span> {SCHEMATIC_NOTE}
+            <span className="schematic-tag">{GEOMETRY_LABELS[geometryKind(target)]}</span>{' '}
+            {geometryNote(target)}
           </p>
         )}
 

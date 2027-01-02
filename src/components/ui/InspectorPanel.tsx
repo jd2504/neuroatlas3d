@@ -22,7 +22,7 @@ import {
   STRUCTURE_BY_ID,
   SYSTEM_LABELS,
 } from '../../data/atlasCatalog';
-import { GEOMETRY_LABELS, geometryKind, geometryNote, isSchematic } from '../../data/geometrySource';
+import { GEOMETRY_LABELS, geometryKind, geometryNote, geometrySuffix } from '../../data/geometrySource';
 import { getPathwaysForStructure } from '../../data/pathways';
 import { isVenousSinus } from '../../lib/studyLogic';
 import { useAtlasStore } from '../../store/useAtlasStore';
@@ -386,7 +386,7 @@ export function InspectorPanel() {
                     <span className="browser-item-name">{item.name}</span>
                     <span className="browser-item-sys">
                       {SYSTEM_LABELS[item.system]}
-                      {isSchematic(item) ? ' · Schematic' : ''}
+                      {geometrySuffix(item)}
                     </span>
                   </span>
                 </button>

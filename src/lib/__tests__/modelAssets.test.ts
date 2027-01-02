@@ -19,7 +19,7 @@ import { ORIENTATION_PRESETS } from '../../store/useAtlasStore';
 import { migrateMirroredView } from '../bookmarksDb';
 import { raycastVisiblePart } from '../clippedRaycast';
 import { CURATED_VIEWS } from '../../data/curatedViews';
-import { findStructuresNearSlice } from '../sliceUtils';
+import { CAP_ORDER, findStructuresNearSlice, getCapPose } from '../sliceUtils';
 import { needsGhostedSurroundings } from '../studyLogic';
 
 const MODEL_DIR = path.resolve(process.cwd(), 'public/models');
@@ -170,6 +170,54 @@ describe('Anatomical placement in MNI152', () => {
     for (const [id, mm] of Object.entries(at)) {
       const [x, y, z] = toMm(mesh(id).center, 0);
       expect(Math.hypot(x - mm[0], y - mm[1], z - mm[2]), id).toBeLessThan(3);
+    }
+  });
+});
+
+describe('Cut faces and quiz ghosting', () => {
+  it('ghosts left and right twins alike, including every thalamic nucleus', () => {
+    for (const s of ATLAS_STRUCTURES) {
+      const twin = s.id.replace(/^[LR]_/, (side) => (side === 'L_' ? 'R_' : 'L_'));
+      expect(needsGhostedSurroundings(s.id), s.id).toBe(needsGhostedSurroundings(twin));
+      if (s.system === 'thalamic_nuclei') expect(needsGhostedSurroundings(s.id), s.id).toBe(true);
+    }
+  });
+
+  it('paints tracts and nuclei on top of the structures they run through', () => {
+    const over = (inner: string, outer: string) =>
+      expect(CAP_ORDER[inner], `${inner} over ${outer}`).toBeGreaterThan(CAP_ORDER[outer]);
+    for (const outer of ['M_bs_pons_ventral', 'M_bs_medulla_pyramids', 'L_mb_peduncle', 'L_wm_internal_capsule']) {
+      over('L_wm_corticospinal', outer);
+    }
+    over('L_mb_red_nucleus', 'M_mb_tegmentum');
+    for (const s of ATLAS_STRUCTURES.filter((x) => x.id.startsWith('L_thal_'))) over(s.id, 'L_deep_thalamus');
+  });
+
+  it('covers the whole cut with a face no larger than the structure needs', () => {
+    for (const [axis, k] of [['sagittal', 0], ['axial', 1], ['coronal', 2]] as const) {
+      const pons = mesh('M_bs_pons_ventral');
+      const lo = [Infinity, Infinity, Infinity];
+      const hi = [-Infinity, -Infinity, -Infinity];
+      pons.tris.forEach((v, i) => {
+        lo[i % 3] = Math.min(lo[i % 3], v);
+        hi[i % 3] = Math.max(hi[i % 3], v);
+      });
+      const middle = (lo[k] + hi[k]) / 2;
+      const pose = getCapPose(pons.name, axis, axis === 'sagittal' ? -middle : middle)!;
+      const corner = (sx: number, sy: number) =>
+        new THREE.Vector3(sx * pose.scale[0], sy * pose.scale[1], 0)
+          .applyEuler(new THREE.Euler(...pose.rotation))
+          .add(new THREE.Vector3(...pose.position));
+      const box = new THREE.Box3().setFromPoints([corner(0.5, 0.5), corner(-0.5, -0.5)]);
+      for (let j = 0; j < 3; j++) {
+        if (j === k) {
+          expect(box.min.getComponent(j)).toBeCloseTo(middle, 5);
+          continue;
+        }
+        expect(box.min.getComponent(j)).toBeLessThan(lo[j]);
+        expect(box.max.getComponent(j)).toBeGreaterThan(hi[j]);
+        expect(box.max.getComponent(j) - hi[j]).toBeLessThan(0.02);
+      }
     }
   });
 });

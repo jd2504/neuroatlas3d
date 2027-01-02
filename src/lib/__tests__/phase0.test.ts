@@ -126,7 +126,9 @@ describe('Anatomical Fuzzy Answer Matching & Smart Distractors', () => {
     expect(grade('frontal lobe', 'L_ctx_precentral').reason).toBe('too_general');
     expect(grade('right thalamus', 'L_deep_thalamus').reason).toBe('wrong_side');
     expect(grade('LGN', 'L_thal_lgn').isCorrect).toBe(true);
-  }, 30_000);
+    // Listed on the left twin only, but equally right for the right one
+    expect(grade('caudal colliculus', 'R_mb_inf_colliculus').isCorrect).toBe(true);
+  });
 
   it('picks same-system/same-layer distractors without target or contralateral twin', () => {
     const leftThalamus = STRUCTURE_BY_ID['L_deep_thalamus'];

@@ -25,6 +25,12 @@ export const GEOMETRY_LABELS: Record<GeometryKind, string> = {
   schematic: 'Schematic',
 };
 
+/** List label for shapes that are not straight from a published atlas; empty for those that are. */
+export function geometrySuffix(structure: Pick<AtlasStructure, 'id'>): string {
+  const kind = geometryKind(structure);
+  return kind === 'atlas' ? '' : ` · ${GEOMETRY_LABELS[kind]}`;
+}
+
 export const SCHEMATIC_NOTE =
   'Simplified, hand-made shape. Use it for general location and relationships, not exact size or form.';
 
