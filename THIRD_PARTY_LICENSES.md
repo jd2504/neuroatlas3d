@@ -115,7 +115,7 @@ Additional non-MIT/ISC transitive runtime dependencies present in `package-lock.
 
 ## 3. Fonts
 
-- **IBM Plex Sans** (`@fontsource/ibm-plex-sans`, weights 400/500/600/700, `latin` + `latin-ext`) & **JetBrains Mono** (`@fontsource/jetbrains-mono`, weights 400/500, `latin` + `latin-ext`), self-hosted as local WOFF2 assets and precached offline by `dist/sw.js` — **SIL Open Font License 1.1 (OFL-1.1)** (commercially permissive).
+- **IBM Plex Sans** (`@fontsource/ibm-plex-sans`, weights 400/500/600/700, `latin` + `latin-ext`) & **JetBrains Mono** (`@fontsource/jetbrains-mono`, weights 400/500, `latin` + `latin-ext`), self-hosted as local WOFF2 assets and precached offline by `dist/sw.js` — **SIL Open Font License 1.1 (OFL-1.1)** (commercially permissive). The verbatim copyright notices and license texts ship with the app as [`licenses/ibm-plex-sans-OFL.txt`](./public/licenses/ibm-plex-sans-OFL.txt) and [`licenses/jetbrains-mono-OFL.txt`](./public/licenses/jetbrains-mono-OFL.txt).
 
 ## 4. Build-Time Asset Pipeline Tools (Not Shipped in Client Bundle)
 

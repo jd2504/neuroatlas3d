@@ -17,7 +17,8 @@ const DB_VERSION = 1;
 const STORE_CARDS = 'fsrs_cards';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-const MAX_STABILITY_DAYS = 3650;
+export const MIN_STABILITY_DAYS = 0.001;
+export const MAX_STABILITY_DAYS = 3650;
 
 /**
  * Published FSRS-6.0 scheduler configured for deterministic day-level intervals:
@@ -63,7 +64,7 @@ function toTsFsrsCard(card: FsrsCardState, now: number): Card {
   const scheduledDays = Math.max(1, Math.round((card.dueAt - card.lastReviewedAt) / DAY_MS));
   return {
     due: new Date(card.dueAt),
-    stability: Math.max(0.1, Math.min(MAX_STABILITY_DAYS, card.stability)),
+    stability: Math.max(MIN_STABILITY_DAYS, Math.min(MAX_STABILITY_DAYS, card.stability)),
     difficulty: Math.max(1, Math.min(10, card.difficulty)),
     elapsed_days: elapsedDays,
     scheduled_days: scheduledDays,
@@ -71,7 +72,8 @@ function toTsFsrsCard(card: FsrsCardState, now: number): Card {
     reps: card.reps,
     lapses: card.lapses,
     state: State.Review,
-    last_review: new Date(card.lastReviewedAt),
+    // ts-fsrs throws on a review dated after `now` (device clock corrected, or a restored backup).
+    last_review: new Date(Math.min(card.lastReviewedAt, now)),
   };
 }
 
@@ -96,8 +98,9 @@ export function scheduleFsrsCard(
 
   return {
     structureId: card.structureId,
-    stability: Number(Math.max(0.1, Math.min(MAX_STABILITY_DAYS, next.stability)).toFixed(2)),
-    difficulty: Number(Math.max(1, Math.min(10, next.difficulty)).toFixed(2)),
+    // Stored unrounded: rounding shifts later intervals away from the published algorithm.
+    stability: Math.max(MIN_STABILITY_DAYS, Math.min(MAX_STABILITY_DAYS, next.stability)),
+    difficulty: next.difficulty,
     reps: next.reps,
     lapses,
     dueAt: next.due.getTime(),

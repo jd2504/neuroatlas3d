@@ -76,6 +76,14 @@ describe('Phase 3 M2 — PWA & Native Icons + Splash Screens', () => {
     expect(sw).toContain("req.mode === 'navigate'");
   });
 
+  it('ships the verbatim OFL text for each bundled font', () => {
+    for (const font of ['ibm-plex-sans', 'jetbrains-mono']) {
+      expect(readFileSync(resolve(ROOT, `public/licenses/${font}-OFL.txt`), 'utf8')).toBe(
+        readFileSync(resolve(ROOT, `node_modules/@fontsource/${font}/LICENSE`), 'utf8'),
+      );
+    }
+  });
+
   it('saves every script, font, and model for offline use on the first visit and busts BUILD_ID when manifest.json changes', () => {
     const dist = mkdtempSync(join(tmpdir(), 'neuroatlas-dist-'));
     try {

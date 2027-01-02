@@ -8,6 +8,8 @@ import {
 import {
   bulkPutFsrsCards,
   loadAllFsrsCards,
+  MAX_STABILITY_DAYS,
+  MIN_STABILITY_DAYS,
   replaceAllFsrsCards,
 } from './fsrs';
 import { getTutorialSeenStatus, markTutorialSeen } from './localPreferences';
@@ -356,7 +358,7 @@ export function parseAndValidateBackup(rawJson: string): BackupValidationResult 
     }
     validCards.push({
       structureId: item.structureId,
-      stability: Math.max(0.1, Math.min(3650, item.stability)),
+      stability: Math.max(MIN_STABILITY_DAYS, Math.min(MAX_STABILITY_DAYS, item.stability)),
       difficulty: Math.max(1, Math.min(10, item.difficulty)),
       reps: Math.max(0, Math.floor(item.reps)),
       lapses: Math.max(0, Math.floor(item.lapses)),
